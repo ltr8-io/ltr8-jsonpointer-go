@@ -201,8 +201,16 @@ func compare(text string) error {
 		if err != nil {
 			return err
 		}
+		over := len(text) > map[bool]int{false: 1024, true: 8192}[fragment]
 		for by, read := range map[string]func(string) (jsontext.Pointer, error){"function": parse, "parser": parser.Parse} {
 			got, err := read(text)
+			if over {
+				refusal, ok := err.(*jsonpointer.ConstraintError)
+				if !ok || refusal.Constraint != jsonpointer.ConstraintMaxLength || got != "" {
+					return fmt.Errorf("fragment %v, %s: %v, %q, want a refusal for length", fragment, by, err, got)
+				}
+				continue
+			}
 			if reason != "" {
 				refusal, ok := err.(*jsonpointer.ParseError)
 				if !ok || string(refusal.Reason) != reason || refusal.Index != index || got != "" {
@@ -214,7 +222,7 @@ func compare(text string) error {
 				return fmt.Errorf("fragment %v, %s: %q, %v, want %q", fragment, by, got, err, pointer)
 			}
 		}
-		if valid(text) != (reason == "") || parser.Valid(text) != (reason == "") {
+		if valid(text) != (reason == "" && !over) || parser.Valid(text) != (reason == "" && !over) {
 			return fmt.Errorf("fragment %v: Valid answers %v, %v for %s", fragment, valid(text), parser.Valid(text), reason)
 		}
 		// The form of a pointer is judged by Child and Fragment as Parse judges a text, and with no
@@ -225,7 +233,7 @@ func compare(text string) error {
 				return fmt.Errorf("fragment %v: %w", fragment, err)
 			}
 		}
-		if reason != "" {
+		if reason != "" || over {
 			continue
 		}
 		tokens := secondTokens(pointer)
