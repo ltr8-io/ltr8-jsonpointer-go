@@ -130,9 +130,9 @@ func (p Parser) judge(text string) error {
 	case p.reads == ofNothing:
 		panic("jsonpointer: the zero Parser reads nothing; NewParser and NewFragmentParser make one")
 	case len(text) < p.min:
-		return &ConstraintError{ConstraintMinLength}
+		return &ConstraintError{Constraint: ConstraintMinLength}
 	case len(text) > p.max:
-		return &ConstraintError{ConstraintMaxLength}
+		return &ConstraintError{Constraint: ConstraintMaxLength}
 	}
 	var reason Reason
 	var index int
@@ -142,7 +142,7 @@ func (p Parser) judge(text string) error {
 		reason, index = scanPointer(text)
 	}
 	if reason != "" {
-		return &ParseError{reason, index}
+		return &ParseError{Reason: reason, Index: index}
 	}
 	return nil
 }

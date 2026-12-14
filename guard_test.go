@@ -73,6 +73,10 @@ func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 		{"a fragment below a least", true, 7, new(8), new(64), jsonpointer.ConstraintMinLength},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			// A fault is a panic of the goroutine that sets it so, and a subtest has a goroutine of
+			// its own.
+			debug.SetPanicOnFault(true)
+			t.Cleanup(func() { debug.SetPanicOnFault(false) })
 			text := ""
 			if tc.n > 0 {
 				text = guardedText(t, tc.n)

@@ -17,7 +17,7 @@ func FromTokens(tokens ...string) (jsontext.Pointer, error) {
 	size := 0
 	for i, token := range tokens {
 		if !utf8.ValidString(token) {
-			return "", &TokenError{ReasonEncoding, i}
+			return "", &TokenError{Reason: ReasonEncoding, Token: i}
 		}
 		size += 1 + escapedSize(token)
 	}
@@ -37,10 +37,10 @@ func FromTokens(tokens ...string) (jsontext.Pointer, error) {
 // the empty one.
 func Child(pointer jsontext.Pointer, token string) (jsontext.Pointer, error) {
 	if reason, index := scanPointer(string(pointer)); reason != "" {
-		return "", &ParseError{reason, index}
+		return "", &ParseError{Reason: reason, Index: index}
 	}
 	if !utf8.ValidString(token) {
-		return "", &TokenError{ReasonEncoding, 0}
+		return "", &TokenError{Reason: ReasonEncoding, Token: 0}
 	}
 	var out strings.Builder
 	out.Grow(len(pointer) + 1 + escapedSize(token))
@@ -83,7 +83,7 @@ const upperHex = "0123456789ABCDEF"
 func Fragment(pointer jsontext.Pointer) (string, error) {
 	text := string(pointer)
 	if reason, index := scanPointer(text); reason != "" {
-		return "", &ParseError{reason, index}
+		return "", &ParseError{Reason: reason, Index: index}
 	}
 	encoded := 0
 	for i := 0; i < len(text); i++ {
