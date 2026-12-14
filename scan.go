@@ -1,0 +1,167 @@
+package jsonpointer
+
+import (
+	"strings"
+	"unicode/utf8"
+)
+
+// scanPointer judges the form of a pointer's text, which no length bounds. It answers the reason
+// and the index of the first fault of the lowest layer that has one, or no reason. Layers: the
+// encoding, then START, then ESCAPE. An encoding fault anywhere beats a START or an ESCAPE
+// before it, so the text is scanned to its end for one.
+func scanPointer(text string) (Reason, int) {
+	if text == "" {
+		return "", 0
+	}
+	escape := -1
+	for i := 0; i < len(text); {
+		switch c := text[i]; {
+		case c == '~':
+			if escape < 0 && (i+1 == len(text) || text[i+1] != '0' && text[i+1] != '1') {
+				escape = i
+			}
+			i++
+		case c < utf8.RuneSelf:
+			i++
+		default:
+			// A width of 1 is an ill-formed sequence, by Table 3-7 of the Unicode Standard: the
+			// decoder gives U+FFFD for the encoded U+FFFD too, but with a width of 3.
+			r, width := utf8.DecodeRuneInString(text[i:])
+			if r == utf8.RuneError && width == 1 {
+				return ReasonEncoding, i
+			}
+			i += width
+		}
+	}
+	switch {
+	case text[0] != '/':
+		return ReasonStart, 0
+	case escape >= 0:
+		return ReasonEscape, escape
+	}
+	return "", 0
+}
+
+// A fragment's characters are RFC 3986's fragment production: pchar, "/" and "?", with the "%" of
+// a percent-encoded octet apart.
+const fragmentAdmits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()*+,;=:@/?"
+
+var admitted = func() (table [256]bool) {
+	for i := range len(fragmentAdmits) {
+		table[fragmentAdmits[i]] = true
+	}
+	return table
+}()
+
+// hexValue is the value of a hexadecimal digit of either case, and 0xff for any other byte.
+var hexValue = func() (table [256]byte) {
+	for i := range table {
+		table[i] = 0xff
+	}
+	for i := range 10 {
+		table['0'+i] = byte(i)
+	}
+	for i := range 6 {
+		table['a'+i], table['A'+i] = byte(10+i), byte(10+i)
+	}
+	return table
+}()
+
+// octetAt answers the octet that a fragment's text stands for at the byte i, and how many bytes
+// write it: 1, or 3 for a "%" and two digits. The text has passed scanGrammar.
+func octetAt(text string, i int) (octet byte, width int) {
+	if text[i] == '%' {
+		return hexValue[text[i+1]]<<4 | hexValue[text[i+2]], 3
+	}
+	return text[i], 1
+}
+
+// scanGrammar judges a fragment's characters: layer 1.
+func scanGrammar(text string) (Reason, int) {
+	for i := 0; i < len(text); i++ {
+		switch c := text[i]; {
+		case admitted[c]:
+		case c != '%':
+			return ReasonCharacter, i
+		case i+2 >= len(text) || hexValue[text[i+1]] == 0xff || hexValue[text[i+2]] == 0xff:
+			return ReasonPercent, i
+		default:
+			i += 2
+		}
+	}
+	return "", 0
+}
+
+// scanFragment judges a fragment's text as scanPointer judges a pointer's, by the three layers: the
+// grammar, the encoding of the octets that the text stands for, and the pointer. An index is of the
+// text, so a fault in an octet is at the byte that writes it, the "%" where it is encoded. It
+// decodes nothing and allocates nothing.
+func scanFragment(text string) (Reason, int) {
+	if reason, index := scanGrammar(text); reason != "" {
+		return reason, index
+	}
+	start := false
+	escape, pending := -1, -1 // pending is a "~" whose next octet has not come.
+	for i := 0; i < len(text); {
+		octet, width := octetAt(text, i)
+		if i == 0 {
+			start = octet != '/'
+		}
+		if pending >= 0 {
+			if escape < 0 && octet != '0' && octet != '1' {
+				escape = pending
+			}
+			pending = -1
+		}
+		switch {
+		case octet == '~':
+			pending = i
+			i += width
+		case octet < utf8.RuneSelf:
+			i += width
+		default:
+			// The octets of a character, at most four, which the host's decoder judges. The octets
+			// after the first may come to nothing that is a character, and are read again.
+			var octets [utf8.UTFMax]byte
+			var after [utf8.UTFMax]int // The byte after each octet's.
+			n := 0
+			for j := i; j < len(text) && n < utf8.UTFMax; n++ {
+				o, w := octetAt(text, j)
+				octets[n] = o
+				j += w
+				after[n] = j
+			}
+			r, size := utf8.DecodeRune(octets[:n])
+			if r == utf8.RuneError && size == 1 {
+				return ReasonEncoding, i
+			}
+			i = after[size-1]
+		}
+	}
+	switch {
+	case start:
+		return ReasonStart, 0
+	case pending >= 0 && escape < 0:
+		return ReasonEscape, pending
+	case escape >= 0:
+		return ReasonEscape, escape
+	}
+	return "", 0
+}
+
+// decodeFragment answers the pointer's text that a fragment stands for, which scanFragment has
+// passed. A text with no "%" stands for itself. Another makes the string once, of the size that it
+// needs.
+func decodeFragment(text string) string {
+	if strings.IndexByte(text, '%') < 0 {
+		return text
+	}
+	var out strings.Builder
+	out.Grow(len(text) - 2*strings.Count(text, "%"))
+	for i := 0; i < len(text); {
+		octet, width := octetAt(text, i)
+		out.WriteByte(octet)
+		i += width
+	}
+	return out.String()
+}
