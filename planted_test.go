@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// copySuite makes a copy of the hub's cases, edits it, and judges it as the suite is judged: by
+// plantedHub makes a copy of the hub's cases, edits it, and judges it as the suite is judged: by
 // judgeHub, which is the function that runs the suite.
 func plantedHub(t *testing.T, edit func(dir string)) *result {
 	t.Helper()
@@ -133,6 +133,9 @@ func TestAPlantedWrongAnswerFailsTheReader(t *testing.T) {
 		{"a token's value dropped", "choice-array-index-bound.bound.14", `, "value": 4294967295`, ``},
 		{"a token's value added", "choice-array-index-bound.bound.13", `"array_index": true`,
 			`"array_index": true, "value": 1`},
+		{"a token's value of 0 dropped", "array-index.character.49", `, "value": 0`, ``},
+		{"a token's value of 0 added", "array-index.character.60", `"array_index": false`,
+			`"array_index": false, "value": 0`},
 		{"a token's after_last, beside the others", "choice-array-index-bound.bound.3", `"after_last": false`,
 			`"after_last": true`},
 	} {

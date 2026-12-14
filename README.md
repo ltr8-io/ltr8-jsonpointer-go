@@ -78,9 +78,9 @@ fmt.Println(err)
 // jsonpointer: the text is longer than MaxLength
 ```
 
-A text is a `string`, which holds any bytes, so the one read serves a text and its octets, and a
-text that is no UTF-8 is refused where a Java or a TypeScript port would hold a lone surrogate. No
-text is read as another character in place of a byte that is none. A message is for reading and
+A text is a `string`, which holds any bytes, so the one read serves a text and its octets. A text
+that is no UTF-8 is refused, and no text is read as another character in place of a byte that is
+none. A message is for reading and
 may change, and the reason and the index are the contract. **Only the message of an error is safe to
 log.** The three errors of the package hold no text, and their messages quote none of it.
 
@@ -106,9 +106,14 @@ and every other as `%` and two upper-case digits. So `'` is written as it is, `%
 `e` with an acute accent as `%C3%A9`.
 
 The standard library's reads of a fragment are lax, and none is this library's: `url.Parse` takes a
-space, `|` and `[` in a fragment and decodes `%80` to a byte that is no UTF-8, `url.PathUnescape`
-takes any character, and `URL.EscapedFragment` writes `'` as `%27`. A caller who has the URI as a
-string hands `ParseFragment` the text after its `#`, which a `*url.URL` no longer holds.
+space, `|`, `[` and `^` in a fragment and decodes `%80` to a byte that is no UTF-8, and
+`url.PathUnescape` takes any character. A caller who has the URI as a string hands `ParseFragment`
+the text after its `#`. Of a `*url.URL` that `url.Parse` made, that is `u.RawFragment`, or
+`u.EscapedFragment()` where `RawFragment` is empty. **`EscapedFragment()` turns a fragment that is
+refused into one that is read**: it writes the `/^` that was parsed as `/%5E`, which `ParseFragment`
+reads, so `RawFragment` is the text to judge. `EscapedFragment()` of a `URL` built from a `Fragment`
+writes `'` as `%27`, where `Fragment` here writes it as it is and a parsed `URL` keeps it. A test
+runs each of these claims (`TestWhatNetURLDoesWithAFragment`).
 
 ### From tokens
 
@@ -126,16 +131,26 @@ fmt.Println(err)
 ```
 
 A token is a `string` and may be no UTF-8. It is refused with a `*TokenError`, for `ReasonEncoding`
-and with no index of a text: it says which token. The standard library's `AppendToken` writes
-U+FFFD in its place, which makes another pointer in silence, so this library does not call it.
+and with no index of a text: it says which token, or -1 where `Child` was given the one token. The
+standard library's `AppendToken` writes U+FFFD in its place, which makes another pointer in
+silence, so this library does not call it.
 
 ### A value that is no pointer
 
-`jsontext.Pointer("abc")` is a value, since a conversion judges nothing, and so is what
-`encoding/json` reads into one. **The host's methods refuse nothing**: `Tokens` of `abc` is the one
+`jsontext.Pointer("abc")` is a value, since a conversion judges nothing, and so is what the
+standard library reads into one. **The host's methods refuse nothing**: `Tokens` of `abc` is the one
 token `abc`, of `/~2` the one token `~2`, and `AppendToken` of `abc` gives another value that is no
 pointer. Judge a value that did not come from this library with `Valid(string(pointer))`, or
 `Parse`. The host's `IsValid` judges one longer than the default admits valid.
+
+**`Valid` does not catch every lax read, since a read can change the text before `Valid` sees it.**
+`json.Unmarshal` of `"/a\ud800"`, or of a string with a raw byte `0xFF`, gives `/a` and U+FFFD, a
+valid pointer to another member. `Rows.Scan` of `database/sql` puts any string or bytes into a
+`*jsontext.Pointer`, `abc` and `/a~2` included. `encoding/json/v2` refuses the lone surrogate and
+the byte that is no UTF-8, but it reads `/a~2` and `abc` into a pointer as they are: it judges
+UTF-8 and not the pointer. So hand `Parse` the text itself, as the document or the column holds it,
+or judge the value that was read with `Valid`, which refuses `abc` and `/a~2`. A test runs each of
+these (`TestWhatTheHostPutsIntoAPointer`).
 
 `Child` and `Fragment` judge their pointer by its form first, and refuse one that is none with the
 `*ParseError` that `Parse` gives its text, the same reason and index. The pointer is judged before
@@ -209,15 +224,19 @@ The largest texts that the options admit:
 | `Parse` of a pointer | 8,192 octets, characters of 2 to 4 octets | 9.9 us | none |
 | `ParseFragment` | 65,536 octets, no `%` | 120 us | none |
 | `ParseFragment` | 65,536 octets of `%C3%A9%E2%82%AC` | 165 us | 24,576 B, once |
+| `ParseFragment` | 65,536 octets, every one of them encoded (`%41%42%43` and so on) | 108 us | 24,576 B, once |
+| `ParseFragment` | 65,536 octets of `a%7E0b~1c` repeated, plain octets among the encoded and the escapes: the dearest read found | 227 us | 57,344 B, once |
 | a pointer refused at its last character | 8,192 octets | 4.5 us | the 24 B of the error |
 | a fragment refused at its last character, `ESCAPE` or `ENCODING` | 65,536 octets | 115 us | the 24 B of the error |
 | a fragment refused at its last character, `CHARACTER` or `PERCENT` | 65,536 octets | 30 us | the 24 B of the error |
 | any text refused for its length | any | 7 to 8 ns | the 16 B of the error |
 
 A read costs about 0.55 ns an octet for a pointer of ASCII and 1.8 ns for a fragment, whatever the
-size, and the dearest refusal costs what a read of the text costs, since the text is scanned to its
-end for a fault of the encoding before any other. `Valid` makes nothing. A parsed pointer keeps the
-bytes of its text and a 16-byte header, and no more.
+size, and the dearest read, of a fragment that mixes plain octets with encoded ones and escapes, 3.5
+ns an octet. The dearest refusal costs what a read of the text costs, since the text is scanned to
+its end for a fault of the encoding before any other. `Valid` makes nothing. A parsed pointer keeps
+the bytes of its text and a 16-byte header, and Go rounds a block up to its size class, so what a
+fragment makes is a little more than the octets that it stands for.
 
 ## Requirements
 
@@ -248,6 +267,11 @@ requests are not accepted here: the ports must answer alike, so a change is made
 across every port at once, from an issue at the hub, which a pull request to one port cannot do.
 The hub's [CONTRIBUTING.md](https://github.com/ltr8-io/ltr8-jsonpointer/blob/main/CONTRIBUTING.md)
 gives the policy in full.
+
+## Origin
+
+ltr8-jsonpointer is written for [TSON](https://tson.io) (Typed Schema Object Notation), whose
+implementations read the text of a pointer. It knows nothing of TSON and is useful without it.
 
 ## Licence
 

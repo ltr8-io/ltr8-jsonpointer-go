@@ -498,7 +498,7 @@ func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 		case 2:
 			return new(bound + r.IntN(3) - 1)
 		case 3:
-			return new(bound*8/8 + 1 + r.IntN(2))
+			return new(bound + 1 + r.IntN(2))
 		}
 		return new(r.IntN(30))
 	}

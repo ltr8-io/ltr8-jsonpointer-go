@@ -45,6 +45,7 @@ func BenchmarkParse(b *testing.B) {
 		{"pointer escapes/8KiB", false, 8192, "/a~0b~1c"}, {"pointer beyond ASCII/8KiB", false, 8192, "/\u00e9\u20ac\U0001F600"},
 		{"fragment/32B", true, 32, "/member/0"}, {"fragment/8KiB", true, 8192, "/member/0"}, {"fragment/64KiB", true, 65536, "/member/0"},
 		{"fragment encoded/64KiB", true, 65536, "/%C3%A9%E2%82%AC"}, {"fragment escapes/64KiB", true, 65536, "/a%7E0b~1c"},
+		{"fragment every octet encoded/64KiB", true, 65536, "%2F%41%42%43"},
 	} {
 		text := ofLength(tc.n, tc.unit, "a")
 		parser := parserOf(b, tc.fragment, tc.n)

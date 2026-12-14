@@ -25,7 +25,8 @@ func TestTokensThatAreNoUTF8(t *testing.T) {
 		if firstIllFormed(token) < 0 {
 			t.Fatalf("%q is UTF-8", token)
 		}
-		lists := [][]string{{token}, {"a", token}, {token, "a"}, {"a", "b", token}, {"a", token, "b", token}, {"", token}}
+		lists := [][]string{{token}, {"a", token}, {token, "a"}, {"a", "b", token}, {"a", token, "b", token}, {"", token},
+			{"a", "b", "c", "d", token}, {"a", "b", "c", "d", "e", "f", token, "g"}}
 		for _, list := range lists {
 			pointer, err := jsonpointer.FromTokens(list...)
 			refusal, ok := err.(*jsonpointer.TokenError)
@@ -35,12 +36,12 @@ func TestTokensThatAreNoUTF8(t *testing.T) {
 			}
 		}
 		pointer, err := jsonpointer.Child("/a", token)
-		if refusal, ok := err.(*jsonpointer.TokenError); !ok || refusal.Reason != jsonpointer.ReasonEncoding || refusal.Token != 0 || pointer != "" {
+		if refusal, ok := err.(*jsonpointer.TokenError); !ok || refusal.Reason != jsonpointer.ReasonEncoding || refusal.Token != -1 || pointer != "" {
 			t.Errorf("Child %q: %q, %v", token, pointer, err)
 		}
 		// What AppendToken of the host does with it, and the library does not.
 		if got := string(jsontext.Pointer("").AppendToken(token)); !strings.Contains(got, "\ufffd") {
-			t.Logf("the host's AppendToken of %q writes %q", token, got)
+			t.Errorf("the host's AppendToken of %q writes %q, with no U+FFFD", token, got)
 		}
 	}
 	// A token of UTF-8 that is the encoded U+FFFD is written as itself.
@@ -304,7 +305,7 @@ func TestTokens(t *testing.T) {
 	}
 }
 
-// What an Unicode digit, a line end and a sign are to the host's parsers, and to this one: no
+// What a Unicode digit, a line end and a sign are to the host's parsers, and to this one: no
 // array index, the reads that the README names as lax are lax.
 func TestWhatTheHostTakes(t *testing.T) {
 	for _, token := range []string{"\u0661", "+1", "007", "1_0", "0x1", "1\n", "\uff11"} {
@@ -323,5 +324,61 @@ func TestWhatTheHostTakes(t *testing.T) {
 	}
 	if !utf8.ValidString("\u0661") {
 		t.Error("the Arabic-Indic digit is UTF-8")
+	}
+}
+
+// The three writers have no limit: what a read of the text would refuse for its length, they write,
+// past 65,536 octets, the greatest that any option admits, and the answer is the second reading's.
+func TestTheWritersHaveNoLimit(t *testing.T) {
+	tokens := []string{strings.Repeat("a~/", 30000), strings.Repeat("\u00e9", 40000)}
+	made, err := jsonpointer.FromTokens(tokens...)
+	if want := secondWritePointer(tokens); err != nil || string(made) != want || len(made) <= 65536*2 {
+		t.Fatalf("FromTokens: %d octets, %v, want %d", len(made), err, len(want))
+	}
+	if _, err := jsonpointer.Parse(string(made)); err == nil {
+		t.Error("Parse reads what no option admits")
+	}
+	if got := slices.Collect(made.Tokens()); !slices.Equal(got, tokens) {
+		t.Error("the tokens of the pointer made are not those given")
+	}
+	child, err := jsonpointer.Child(made, strings.Repeat("~", 40000))
+	if want := string(made) + "/" + strings.Repeat("~0", 40000); err != nil || string(child) != want {
+		t.Errorf("Child: %d octets, %v, want %d", len(child), err, len(want))
+	}
+	fragment, err := jsonpointer.Fragment(made)
+	if want := secondWriteFragment(string(made)); err != nil || fragment != want || len(fragment) <= 65536 {
+		t.Errorf("Fragment: %d octets, %v, want %d", len(fragment), err, len(want))
+	}
+	if back, err := jsonpointer.ParseFragment(fragment); err == nil {
+		t.Errorf("ParseFragment reads what no option admits: %d octets", len(back))
+	}
+	parser, err := jsonpointer.NewFragmentParser(jsonpointer.ParserOptions{MaxLength: new(65536)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parser.Parse(fragment); err == nil {
+		t.Error("a Parser of the greatest length reads it")
+	}
+}
+
+// An index of more than 32 bits has its value whole, and one of more than 2^53 - 1 has none, on
+// a platform where an int has 32 bits as on one where it has 64: the length is judged before any
+// digit is read, and no digit is converted to an int.
+func TestAnArrayIndexBeyond32Bits(t *testing.T) {
+	for token, want := range map[string]int64{
+		"4294967295": 4294967295, "4294967296": 4294967296, "4294967297": 4294967297,
+		"9007199254740991": 9007199254740991,
+	} {
+		if got, ok := jsonpointer.ArrayIndex(token); !ok || got != want {
+			t.Errorf("%s: %d, %v", token, got, ok)
+		}
+	}
+	for _, token := range []string{"9007199254740992", "18446744073709551616", "99999999999999999999999999", strings.Repeat("9", 5000)} {
+		if got, ok := jsonpointer.ArrayIndex(token); ok || got != 0 {
+			t.Errorf("%.20s: %d, %v", token, got, ok)
+		}
+		if !jsonpointer.IsArrayIndex(token) {
+			t.Errorf("%.20s is an array index", token)
+		}
 	}
 }

@@ -92,11 +92,14 @@ type TokenError struct {
 	// Reason is [ReasonEncoding], the only reason a token is refused for.
 	Reason Reason
 	// Token is the position, from 0, of the first such token among those given to [FromTokens]. It
-	// is 0 for the one token that [Child] is given.
+	// is -1 for the one token that [Child] is given, which has no position among others.
 	Token int
 }
 
 // Error says which token is refused, and quotes none of it.
 func (e *TokenError) Error() string {
+	if e.Token < 0 {
+		return "jsonpointer: the token is not well-formed UTF-8"
+	}
 	return "jsonpointer: token " + strconv.Itoa(e.Token) + " is not well-formed UTF-8"
 }

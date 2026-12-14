@@ -53,7 +53,7 @@ func TestErrorsHoldNoText(t *testing.T) {
 		{"MaxLength", second(jsonpointer.Parse("/" + strings.Repeat(secret, 100))), "jsonpointer: the text is longer than MaxLength"},
 		{"MinLength", second(minimum(t, "/"+secret)), "jsonpointer: the text is shorter than MinLength"},
 		{"a token", second(jsonpointer.FromTokens(secret, "\xff"+secret)), "jsonpointer: token 1 is not well-formed UTF-8"},
-		{"a token of Child", second(jsonpointer.Child("/"+secret, "\xff"+secret)), "jsonpointer: token 0 is not well-formed UTF-8"},
+		{"a token of Child", second(jsonpointer.Child("/"+secret, "\xff"+secret)), "jsonpointer: the token is not well-formed UTF-8"},
 		{"a pointer of Child", second(jsonpointer.Child(jsontext.Pointer(secret), "a")), "jsonpointer: a pointer that is not empty does not begin with /, at byte 0"},
 		{"a pointer of Fragment", func() error { _, err := jsonpointer.Fragment("/" + secret + "~"); return err }(),
 			"jsonpointer: a ~ that 0 or 1 does not follow, at byte 14"},

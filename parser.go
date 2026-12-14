@@ -110,12 +110,17 @@ func (p Parser) Parse(text string) (jsontext.Pointer, error) {
 // Valid reports whether text is one that [Parser.Parse] reads. It makes nothing and allocates
 // nothing. The zero Parser panics.
 func (p Parser) Valid(text string) bool {
-	return p.judge(text) == nil
+	constraint, reason, _ := p.judge(text)
+	return constraint == "" && reason == ""
 }
 
 func (p Parser) read(text string) (jsontext.Pointer, error) {
-	if err := p.judge(text); err != nil {
-		return "", err
+	constraint, reason, index := p.judge(text)
+	switch {
+	case constraint != "":
+		return "", &ConstraintError{Constraint: constraint}
+	case reason != "":
+		return "", &ParseError{Reason: reason, Index: index}
 	}
 	if p.reads == ofFragments {
 		return jsontext.Pointer(decodeFragment(text)), nil
@@ -125,14 +130,14 @@ func (p Parser) read(text string) (jsontext.Pointer, error) {
 
 // judge says why a text is refused, or nothing where it is read. The length comes first and reads
 // no byte of the text. It builds an error only where there is a refusal.
-func (p Parser) judge(text string) error {
+func (p Parser) judge(text string) (Constraint, Reason, int) {
 	switch {
 	case p.reads == ofNothing:
 		panic("jsonpointer: the zero Parser reads nothing; NewParser and NewFragmentParser make one")
 	case len(text) < p.min:
-		return &ConstraintError{Constraint: ConstraintMinLength}
+		return ConstraintMinLength, "", 0
 	case len(text) > p.max:
-		return &ConstraintError{Constraint: ConstraintMaxLength}
+		return ConstraintMaxLength, "", 0
 	}
 	var reason Reason
 	var index int
@@ -141,10 +146,7 @@ func (p Parser) judge(text string) error {
 	} else {
 		reason, index = scanPointer(text)
 	}
-	if reason != "" {
-		return &ParseError{Reason: reason, Index: index}
-	}
-	return nil
+	return "", reason, index
 }
 
 var (

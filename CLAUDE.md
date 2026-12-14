@@ -180,7 +180,11 @@ Each is easy to break silently; the test that holds it is named.
 - **A read allocates only what it answers.** `Valid`, the reads of a pointer, and the read of a
   fragment with no `%` allocate nothing; a fragment with one makes its pointer once; a refusal
   allocates its error alone, over a text of any length and a fault at its last character
-  (`TestNoReadAllocatesWhereItNeedNot`, `TestARefusalOverALongTextAllocatesItsErrorAlone`).
+  (`TestNoReadAllocatesWhereItNeedNot`, `TestARefusalOverALongTextAllocatesItsErrorAlone`). `Valid`
+  allocates nothing for a text refused for any reason (`TestValidOfARefusalAllocatesNothing`), and
+  the bytes a read makes are held, as well as the calls (`TestTheBytesThatAReadMakes`). `judge`
+  answers a constraint, a reason and an index, and only `read` makes the error.
+- **The writers have no limit** (`TestTheWritersHaveNoLimit`).
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,
   `TestErrorsHoldNoText`). **No error holds the text** (`TestNoErrorHoldsTheText`). A refusal is
   the `*ParseError`, the `*ConstraintError` or the `*TokenError` itself, never wrapped
