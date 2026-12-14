@@ -211,6 +211,10 @@ integer that every port holds exactly. `007`, `+1`, `1 `, `1\n` and a digit of a
 no array index. The host's `strconv.Atoi` takes `+1`, `strconv.ParseInt` takes `007`, and with base
 0 `1_0`, so neither is called.
 
+The value is an `int64`, so compare it with the length of the array before converting it to an
+`int`. Where an `int` has 32 bits the conversion drops the rest: 4294967296 becomes 0, the first
+element.
+
 ## Cost
 
 Measured on an Apple M3 Max with Go 1.27.5, by `go test -run '^$' -bench .`. A benchmark checks the

@@ -25,6 +25,9 @@ func IsArrayIndex(token string) bool {
 // ArrayIndex answers the value of an array index, 0 to 2^53 - 1, and whether it has one. A token
 // that is no array index has none, and neither has one that is greater: section 4 bounds no index,
 // and this library's choice is the greatest integer that every port holds exactly.
+//
+// A caller compares the value with the length of the array before converting it to an int. Where an
+// int has 32 bits the conversion drops the rest: 4294967296 becomes 0, the first element.
 func ArrayIndex(token string) (int64, bool) {
 	// Sixteen digits are at most 9,999,999,999,999,999, which an int64 holds; seventeen are more
 	// than 2^53 - 1 whatever they are, since the first is not 0.
