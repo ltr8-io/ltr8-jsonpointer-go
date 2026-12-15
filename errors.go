@@ -59,27 +59,42 @@ func (e *ParseError) Error() string {
 type Constraint string
 
 const (
-	// ConstraintMinLength: the text holds fewer octets than MinLength.
+	// ConstraintMinLength: the text holds fewer code points than MinLength.
 	ConstraintMinLength Constraint = "MinLength"
-	// ConstraintMaxLength: the text holds more octets than MaxLength, or than the default where
-	// MaxLength is not set: 1,024 for a pointer and 8,192 for a fragment.
+	// ConstraintMaxLength: the text holds more code points than MaxLength, or than the default
+	// where MaxLength is not set: 1,024 for a pointer and 8,192 for a fragment.
 	ConstraintMaxLength Constraint = "MaxLength"
 )
 
-// A ConstraintError is the refusal of a text for its length, judged before any byte of it is read,
-// so the text may be a pointer or not. It holds nothing of the text, and its message quotes none of
-// it.
+// A ConstraintError is the refusal of a text for its length, judged before its form is, so the
+// text may be a pointer or not. The count reads no more of the text than the answer needs. It
+// holds nothing of the text, and its message quotes none of it.
 type ConstraintError struct {
 	// Constraint is the option that the length breaks.
 	Constraint Constraint
+
+	// limit is the bound that the text broke, in code points, and stated says that it is set: a
+	// refusal that a parser makes states its limit in its message, and one that a caller makes
+	// states none. A limit of 0 is a real one, so it cannot stand for "not stated".
+	limit  int
+	stated bool
 }
 
-// Error names the option that the text's length breaks.
+// Error names the option that the text's length breaks, and the limit in code points where the
+// refusal is a parser's.
 func (e *ConstraintError) Error() string {
 	switch e.Constraint {
 	case ConstraintMinLength:
+		if e.stated {
+			return "jsonpointer: the text is shorter than MinLength, " +
+				strconv.Itoa(e.limit) + " code points"
+		}
 		return "jsonpointer: the text is shorter than MinLength"
 	case ConstraintMaxLength:
+		if e.stated {
+			return "jsonpointer: the text is longer than MaxLength, " +
+				strconv.Itoa(e.limit) + " code points"
+		}
 		return "jsonpointer: the text is longer than MaxLength"
 	}
 	return "jsonpointer: the text breaks " + string(e.Constraint)

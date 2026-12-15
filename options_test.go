@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	jsonpointer "ltr8.io/jsonpointer"
 )
@@ -120,36 +121,102 @@ func TestTheDefaultAndTheUpperBound(t *testing.T) {
 	}
 }
 
-// The length is of octets, as the text is written: "~0" counts two, "%C3%A9" six, and 341
-// characters of three octets after a "/" are a pointer of 1,024 and read by default.
-func TestTheLengthIsOfOctetsAsWritten(t *testing.T) {
-	euro := strings.Repeat("\u20ac", 341)
-	if _, err := jsonpointer.Parse("/" + euro); err != nil {
-		t.Errorf("341 characters of three octets: %v", err)
+// constraintOf is the constraint that a read is refused for, "" where it is read, and the reason's
+// name in brackets where it is refused for the text's form.
+func constraintOf(err error) string {
+	switch refusal := err.(type) {
+	case nil:
+		return ""
+	case *jsonpointer.ConstraintError:
+		return string(refusal.Constraint)
+	case *jsonpointer.ParseError:
+		return "[" + string(refusal.Reason) + "]"
 	}
-	if _, err := jsonpointer.Parse("/" + euro + "\u20ac"); err == nil {
-		t.Error("342 characters of three octets are refused by length")
-	} else if _, ok := err.(*jsonpointer.ConstraintError); !ok {
-		t.Errorf("342 characters: %v", err)
+	return err.Error()
+}
+
+// The length is of code points, as the text is written: a character of one to four octets counts
+// one, "~0" counts two, "%C3%A9" six, and each maximal subpart of ill-formed octets one. A text of
+// the limit is read, one under it too, and one over it is refused, whatever the octets.
+func TestTheLengthIsOfCodePointsAsWritten(t *testing.T) {
+	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(64), MaxLength: new(64)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, unit string }{
+		{"one octet", "a"},
+		{"two octets", "\u00e9"},
+		{"three octets", "\u20ac"},
+		{"four octets", "\U0001f600"},
+		{"a truncated sequence of two octets, one subpart", "\xe2\x82"},
+		{"a truncated sequence of three octets, one subpart", "\xf0\x9f\x98"},
+		{"a continuation octet with no lead, one subpart", "\x80"},
+		{"an octet that begins nothing, one subpart", "\xff"},
+	} {
+		ill := !utf8.ValidString(tc.unit)
+		want := ""
+		if ill {
+			want = "[ENCODING]"
+		}
+		at := func(n int) string { return "/" + strings.Repeat(tc.unit, n) }
+		for _, c := range []struct {
+			points int
+			want   string
+		}{{62, "MinLength"}, {63, want}, {64, "MaxLength"}} {
+			// "/" is one: n units are n+1 code points.
+			_, err := parser.Parse(at(c.points))
+			if got := constraintOf(err); got != c.want {
+				t.Errorf("%s, %d of them and the slash, a pointer of 64: %q, want %q", tc.name, c.points, got, c.want)
+			}
+		}
+		// The default maximum, 1,024, with the same text.
+		for _, c := range []struct {
+			points int
+			want   string
+		}{{1023, want}, {1024, "MaxLength"}} {
+			_, err := jsonpointer.Parse(at(c.points))
+			if got := constraintOf(err); got != c.want {
+				t.Errorf("%s, %d of them: %q, want %q", tc.name, c.points, got, c.want)
+			}
+			if valid := jsonpointer.Valid(at(c.points)); valid != (c.want == "" && !ill) {
+				t.Errorf("%s, %d of them: Valid %v", tc.name, c.points, valid)
+			}
+		}
+	}
+	// A lead that its follower leaves is a subpart, and the follower another: ED A0 80 is three.
+	for max, want := range map[int]string{2: "MaxLength", 3: "MaxLength", 4: "[ENCODING]"} {
+		parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(max)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = parser.Parse("/\xed\xa0\x80")
+		if got := constraintOf(err); got != want {
+			t.Errorf("ED A0 80 and a slash, a maximum of %d: %q, want %q", max, got, want)
+		}
 	}
 	// A refusal by length is by the length alone, whatever else is wrong with the text.
-	_, err := jsonpointer.Parse("x" + strings.Repeat("\xff~", 600))
+	_, err = jsonpointer.Parse("x" + strings.Repeat("\xff~", 600))
 	if _, ok := err.(*jsonpointer.ConstraintError); !ok {
 		t.Errorf("a long text of faults: %v", err)
 	}
+	// And a text that is short in code points and long in octets is read.
+	wide := "/" + strings.Repeat("\U0001f600", 1023) // 4,093 octets.
+	if _, err := jsonpointer.Parse(wide); err != nil {
+		t.Errorf("1,024 code points of four octets: %v", err)
+	}
 	escapes := "/" + strings.Repeat("~0", 511) + "ab" // 1 + 1022 + 2 = 1025.
 	if _, err := jsonpointer.Parse(escapes); err == nil {
-		t.Errorf("an escape counts two octets: %d", len(escapes))
+		t.Errorf("an escape counts two code points: %d", len(escapes))
 	}
 	if _, err := jsonpointer.Parse(escapes[:len(escapes)-1]); err != nil {
 		t.Error(err)
 	}
-	percents := "/" + strings.Repeat("%C3%A9", 1365) // 1 + 8190 = 8191.
+	percents := "/" + strings.Repeat("%C3%A9", 1365) // 1 + 8190 = 8191 code points.
 	if _, err := jsonpointer.ParseFragment(percents); err != nil {
 		t.Errorf("1,365 encoded characters of a fragment: %v", err)
 	}
 	if _, err := jsonpointer.ParseFragment(percents + "%C3%A9"); err == nil {
-		t.Error("a fragment of 8,197 octets as written is read")
+		t.Error("a fragment of 8,197 code points as written is read")
 	}
 	// The pointer that a long fragment stands for is not bound by a pointer's maximum.
 	long, err := newParser("fragment", jsonpointer.ParserOptions{MaxLength: new(65536)})
@@ -158,7 +225,7 @@ func TestTheLengthIsOfOctetsAsWritten(t *testing.T) {
 	}
 	pointer, err := long.Parse("/" + strings.Repeat("a", 9000))
 	if err != nil || len(pointer) != 9001 {
-		t.Errorf("a pointer of 9,001 octets from a fragment: %d, %v", len(pointer), err)
+		t.Errorf("a pointer of 9,001 bytes from a fragment: %d, %v", len(pointer), err)
 	}
 }
 
