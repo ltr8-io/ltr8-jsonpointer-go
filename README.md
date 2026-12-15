@@ -18,11 +18,10 @@ Nothing is released yet.
 
 ## Use
 
-The package's name is `jsonpointer`, and its import path ends in `ltr8-jsonpointer-go`, so the
-import names it:
+The package's name is `jsonpointer`, the last element of its import path:
 
 ```
-import jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+import jsonpointer "ltr8.io/jsonpointer"
 ```
 
 A read gives a `jsontext.Pointer` and an error. Beside an error the pointer is the empty one, which

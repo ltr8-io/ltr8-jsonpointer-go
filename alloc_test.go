@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 var (

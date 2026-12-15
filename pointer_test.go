@@ -11,7 +11,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // A token that is octets and no UTF-8 is refused where a pointer is made, for ENCODING and with no

@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"testing"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // What the README says of the standard library's reads of a fragment is run here, each claim by a

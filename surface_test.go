@@ -14,7 +14,7 @@ import (
 
 	"encoding/json/jsontext"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // The surface is what the hub's docs/surface.md lists for the Go and nothing more: what is public
@@ -161,7 +161,7 @@ func TestNoDependency(t *testing.T) {
 		for _, spec := range file.Imports {
 			path, _ := strconv.Unquote(spec.Path.Value)
 			first, _, _ := strings.Cut(path, "/")
-			if strings.Contains(first, ".") && path != "github.com/ltr8-io/ltr8-jsonpointer-go" {
+			if strings.Contains(first, ".") && path != "ltr8.io/jsonpointer" {
 				t.Errorf("%s imports %s", name, path)
 			}
 			if path == "unsafe" && name != "guard_test.go" || path == "reflect" && !strings.HasSuffix(name, "_test.go") {
@@ -188,7 +188,7 @@ func TestNoDependency(t *testing.T) {
 // that are a pointer's, the fields of each struct exactly, none embedded, and a read that answers
 // its own error unwrapped.
 func TestTheKindOfEachName(t *testing.T) {
-	const path = "github.com/ltr8-io/ltr8-jsonpointer-go"
+	const path = "ltr8.io/jsonpointer"
 	for _, tc := range []struct {
 		typ  reflect.Type
 		kind reflect.Kind

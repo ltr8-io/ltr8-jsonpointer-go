@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // Each message is compared whole, one for each reason, each constraint and each way that options

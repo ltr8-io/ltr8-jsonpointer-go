@@ -8,7 +8,7 @@ import (
 	"testing"
 	"unsafe"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // sink keeps a read that the compiler would otherwise take out.

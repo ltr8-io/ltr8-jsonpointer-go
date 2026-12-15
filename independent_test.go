@@ -11,7 +11,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // The second reading. It is written from the hub's contract, and shares nothing with the library:
