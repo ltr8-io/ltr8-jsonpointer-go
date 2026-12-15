@@ -60,6 +60,8 @@ bytes from the start of the text given:
 | `ReasonStart` | a pointer that is not empty and does not begin with `/` | 0 |
 | `ReasonEscape` | a `~` that `0` or `1` does not follow, the end of the text included | the `~`, and in a fragment the `%` of a `%7E` |
 
+A minor version may add a reason; a caller that matches every reason keeps a default arm.
+
 A text with several faults is refused for the first of the lowest layer that has one: the
 fragment's characters, then the encoding, then the pointer's `START` and then `ESCAPE`. So a text
 that is no UTF-8 is refused for that whatever precedes it, a lone `~` before a byte of `0xFF`
