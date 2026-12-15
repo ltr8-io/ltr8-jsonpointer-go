@@ -3,7 +3,7 @@ package jsonpointer_test
 import (
 	"testing"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // FuzzRead asks every read of any bytes, as a pointer and as a fragment, under options made of the

@@ -1,3 +1,3 @@
-module github.com/ltr8-io/ltr8-jsonpointer-go
+module ltr8.io/jsonpointer
 
 go 1.27.0

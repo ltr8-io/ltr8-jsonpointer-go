@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	jsonpointer "github.com/ltr8-io/ltr8-jsonpointer-go"
+	jsonpointer "ltr8.io/jsonpointer"
 )
 
 // Options that admit nothing make no parser, each message compared whole and each rule broken
