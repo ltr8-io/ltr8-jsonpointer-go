@@ -3,34 +3,38 @@ package jsonpointer
 import (
 	"strings"
 	"unicode/utf8"
+
+	units "ltr8.io/unicode-units"
 )
 
 // scanPointer judges the form of a pointer's text, which no length bounds. It answers the reason
 // and the index of the first fault of the lowest layer that has one, or no reason. Layers: the
 // encoding, then START, then ESCAPE. An encoding fault anywhere beats a START or an ESCAPE
-// before it, so the text is scanned to its end for one.
-func scanPointer(text string) (Reason, int) {
+// before it, so the whole text is judged for one first.
+//
+// The host judges the encoding, and ltr8-unicode-units finds the index of a fault, which only a
+// caller that wants the index asks for: a verdict makes no error.
+func scanPointer(text string, wantIndex bool) (Reason, int) {
 	if text == "" {
 		return "", 0
 	}
+	if !utf8.ValidString(text) {
+		if !wantIndex {
+			return ReasonEncoding, 0
+		}
+		return ReasonEncoding, encodingFault(text)
+	}
+	// The text is UTF-8, so no byte of a multi-byte character is a "~".
 	escape := -1
-	for i := 0; i < len(text); {
-		switch c := text[i]; {
-		case c == '~':
-			if escape < 0 && (i+1 == len(text) || text[i+1] != '0' && text[i+1] != '1') {
-				escape = i
-			}
-			i++
-		case c < utf8.RuneSelf:
-			i++
-		default:
-			// A width of 1 is an ill-formed sequence, by Table 3-7 of the Unicode Standard: the
-			// decoder gives U+FFFD for the encoded U+FFFD too, but with a width of 3.
-			r, width := utf8.DecodeRuneInString(text[i:])
-			if r == utf8.RuneError && width == 1 {
-				return ReasonEncoding, i
-			}
-			i += width
+	for i := 0; i < len(text); i++ {
+		at := strings.IndexByte(text[i:], '~')
+		if at < 0 {
+			break
+		}
+		i += at
+		if i+1 == len(text) || text[i+1] != '0' && text[i+1] != '1' {
+			escape = i
+			break
 		}
 	}
 	switch {
@@ -40,6 +44,17 @@ func scanPointer(text string) (Reason, int) {
 		return ReasonEscape, escape
 	}
 	return "", 0
+}
+
+// encodingFault is the index of the first sequence of the text that is no UTF-8, which the text is
+// known to hold. ltr8-unicode-units' refusal holds the reason, the index and the length of it and
+// nothing of the text, and none of it is kept.
+func encodingFault(text string) int {
+	refusal, ok := units.CheckString(text).(*units.SyntaxError)
+	if !ok {
+		panic("jsonpointer: a text that is no UTF-8 was found no refusal")
+	}
+	return refusal.Index
 }
 
 // A fragment's characters are RFC 3986's fragment production: pchar, "/" and "?", with the "%" of

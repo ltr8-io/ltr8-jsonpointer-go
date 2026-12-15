@@ -145,14 +145,16 @@ func TestThePublicSurface(t *testing.T) {
 	}
 }
 
-// A library's runtime dependencies are of the ltr8 family alone, and this one has none, so no
-// source imports anything but the standard library, and go.mod requires nothing.
-func TestNoDependency(t *testing.T) {
+// A library's runtime dependencies are of the ltr8 family alone, and this one has one,
+// ltr8-unicode-units: no source imports a path with a dot but its own and that one, and go.mod
+// requires it at its release and nothing else, with no replace.
+func TestOneDependency(t *testing.T) {
 	fset := token.NewFileSet()
 	matches, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
+	imported := false
 	for _, name := range matches {
 		file, err := parser.ParseFile(fset, name, nil, parser.ImportsOnly)
 		if err != nil {
@@ -161,26 +163,30 @@ func TestNoDependency(t *testing.T) {
 		for _, spec := range file.Imports {
 			path, _ := strconv.Unquote(spec.Path.Value)
 			first, _, _ := strings.Cut(path, "/")
-			if strings.Contains(first, ".") && path != "ltr8.io/jsonpointer" {
+			if strings.Contains(first, ".") && path != "ltr8.io/jsonpointer" && path != "ltr8.io/unicode-units" {
 				t.Errorf("%s imports %s", name, path)
+			}
+			if path == "ltr8.io/unicode-units" && !strings.HasSuffix(name, "_test.go") {
+				imported = true
 			}
 			if path == "unsafe" && name != "guard_test.go" || path == "reflect" && !strings.HasSuffix(name, "_test.go") {
 				t.Errorf("%s imports %s", name, path)
 			}
 		}
 	}
+	if !imported {
+		t.Error("no source of the library imports ltr8.io/unicode-units")
+	}
 	mod, err := os.ReadFile("go.mod")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(mod), "require") || strings.Contains(string(mod), "replace") {
-		t.Errorf("go.mod holds a dependency:\n%s", mod)
+	if strings.Contains(string(mod), "replace") || strings.Count(string(mod), "require") != 1 ||
+		!strings.Contains(string(mod), "\nrequire ltr8.io/unicode-units v1.0.0\n") {
+		t.Errorf("go.mod holds more than ltr8.io/unicode-units v1.0.0, or a replace:\n%s", mod)
 	}
 	if !strings.Contains(string(mod), "\ngo 1.27.0\n") {
 		t.Errorf("go.mod does not name the oldest Go that the library needs, 1.27.0:\n%s", mod)
-	}
-	if _, err := os.Stat("go.sum"); err == nil {
-		t.Error("there is a go.sum")
 	}
 }
 

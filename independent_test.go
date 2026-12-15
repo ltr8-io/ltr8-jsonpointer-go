@@ -70,6 +70,58 @@ func firstIllFormed(b string) int {
 	return -1
 }
 
+// maximalSubpart is the width of the ill-formed sequence that begins at b[i], by section 3.9 of the
+// Unicode Standard: the longest run from there that begins a well-formed sequence, and one octet
+// where none does. Each is one code point, as the one U+FFFD that stands for it is.
+func maximalSubpart(b string, i int) int {
+	var need int
+	var lo, hi byte = 0x80, 0xbf
+	switch c := b[i]; {
+	case 0xc2 <= c && c <= 0xdf:
+		need = 2
+	case c == 0xe0:
+		need, lo = 3, 0xa0
+	case 0xe1 <= c && c <= 0xec || c == 0xee || c == 0xef:
+		need = 3
+	case c == 0xed:
+		need, hi = 3, 0x9f
+	case c == 0xf0:
+		need, lo = 4, 0x90
+	case 0xf1 <= c && c <= 0xf3:
+		need = 4
+	case c == 0xf4:
+		need, hi = 4, 0x8f
+	default:
+		return 1
+	}
+	n := 1
+	for n < need && i+n < len(b) {
+		low, high := byte(0x80), byte(0xbf)
+		if n == 1 {
+			low, high = lo, hi
+		}
+		if b[i+n] < low || b[i+n] > high {
+			break
+		}
+		n++
+	}
+	return n
+}
+
+// secondCodePoints is the length of a text as the library counts it, from the second reading's own
+// table: one for each well-formed character and one for each maximal subpart of an ill-formed one.
+func secondCodePoints(b string) int {
+	n := 0
+	for i := 0; i < len(b); n++ {
+		w := tableWidth(b, i)
+		if w == 0 {
+			w = maximalSubpart(b, i)
+		}
+		i += w
+	}
+	return n
+}
+
 var (
 	escapeFault = regexp.MustCompile(`~([^01]|$)`)
 	escapeToken = regexp.MustCompile(`~[01]`)
@@ -201,7 +253,7 @@ func compare(text string) error {
 		if err != nil {
 			return err
 		}
-		over := len(text) > map[bool]int{false: 1024, true: 8192}[fragment]
+		over := secondCodePoints(text) > map[bool]int{false: 1024, true: 8192}[fragment]
 		for by, read := range map[string]func(string) (jsontext.Pointer, error){"function": parse, "parser": parser.Parse} {
 			got, err := read(text)
 			if over {
@@ -529,12 +581,13 @@ func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 		} else {
 			reason, index = secondPointer(text)
 		}
+		points := secondCodePoints(text)
 		switch {
-		case len(text) < lo:
+		case points < lo:
 			if refusal, ok := err.(*jsonpointer.ConstraintError); !ok || refusal.Constraint != jsonpointer.ConstraintMinLength || got != "" {
 				t.Fatalf("%q %s: %v, want MinLength", text, describe(min, max), err)
 			}
-		case len(text) > hi:
+		case points > hi:
 			if refusal, ok := err.(*jsonpointer.ConstraintError); !ok || refusal.Constraint != jsonpointer.ConstraintMaxLength || got != "" {
 				t.Fatalf("%q %s: %v, want MaxLength", text, describe(min, max), err)
 			}

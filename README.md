@@ -161,12 +161,15 @@ one.
 
 ### The length of a text
 
-Every read holds the text to a maximum length in octets: 1,024 for a pointer and 8,192 for a
-fragment, as the text is written, so `~0` counts two and `%C3%A9` six. A text of 341 characters of
-three octets after a `/` is a pointer of 1,024 and is read, and one of 342 is refused. A caller
-raises the maximum to at most 8 times it, 8,192 and 65,536, with a parser made from options. The
-length is judged first, from the length alone: no byte of a text that is too long or too short is
-read, whatever else is wrong with it.
+Every read holds the text to a maximum length in code points: 1,024 for a pointer and 8,192 for a
+fragment, as the text is written, so `~0` counts two and `%C3%A9` six. A character counts one
+whatever its octets, and so does each maximal subpart of ill-formed UTF-8 (section 3.9 of the
+Unicode Standard): a text of 1,023 characters of four octets after a `/` is a pointer of 1,024 and
+is read, and one of 1,024 is refused. A caller raises the maximum to at most 8 times it, 8,192 and
+65,536, with a parser made from options. The length is judged first, by ltr8-unicode-units, and
+reads no more of the text than the answer needs: a text of more than four times the maximum in
+bytes, or of fewer bytes than a minimum, is refused unread, and one of up to the maximum in bytes is
+within it unread. Whatever else is wrong with a text, it is refused for its length first.
 
 ```go
 parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(8192)})
@@ -196,8 +199,8 @@ it is used, so a caller who ignores the error is told where the parser is used, 
 read under no option.
 
 Making a pointer from tokens, and writing one, are not limited: the maximum is on a text that is
-read. A pointer that a fragment of 65,536 octets stands for may be longer than a pointer's upper
-bound.
+read. A pointer that a fragment of 65,536 code points stands for may be longer than a pointer's
+upper bound.
 
 ### A token
 
@@ -224,33 +227,43 @@ The largest texts that the options admit:
 
 | Call | Text | Time | Allocations |
 |---|---|---:|---|
-| `Parse` of a pointer | 32 octets | 23 ns | none |
-| `Parse` of a pointer | 8,192 octets, ASCII | 4.5 us | none |
-| `Parse` of a pointer | 8,192 octets, characters of 2 to 4 octets | 9.9 us | none |
-| `ParseFragment` | 65,536 octets, no `%` | 120 us | none |
+| `Parse` of a pointer | 32 octets | 15 ns | none |
+| `Parse` of a pointer | 8,192 octets, ASCII | 0.22 us | none |
+| `Parse` of a pointer | 8,192 octets, characters of 2 to 4 octets | 4.7 us | none |
+| `ParseFragment` | 65,536 octets, no `%` | 125 us | none |
 | `ParseFragment` | 65,536 octets of `%C3%A9%E2%82%AC` | 165 us | 24,576 B, once |
 | `ParseFragment` | 65,536 octets, every one of them encoded (`%41%42%43` and so on) | 108 us | 24,576 B, once |
-| `ParseFragment` | 65,536 octets of `a%7E0b~1c` repeated, plain octets among the encoded and the escapes: the dearest read found | 227 us | 57,344 B, once |
-| a pointer refused at its last character | 8,192 octets | 4.5 us | the 24 B of the error |
+| `ParseFragment` | 65,536 octets of `a%7E0b~1c` repeated, plain octets among the encoded and the escapes: the dearest read found | 232 us | 57,344 B, once |
+| a pointer refused at its last character, `ESCAPE` | 8,192 octets | 0.22 us | the 24 B of the error |
+| a pointer refused at its last character, `ENCODING` | 8,192 octets | 3.7 us | 48 B, twice: the error, and ltr8-unicode-units' refusal for the index |
+| the same, of characters cut at the end | 8,192 octets | 22 us | 48 B, twice |
 | a fragment refused at its last character, `ESCAPE` or `ENCODING` | 65,536 octets | 115 us | the 24 B of the error |
-| a fragment refused at its last character, `CHARACTER` or `PERCENT` | 65,536 octets | 30 us | the 24 B of the error |
-| any text refused for its length | any | 7 to 8 ns | the 16 B of the error |
+| a fragment refused at its last character, `CHARACTER` or `PERCENT` | 65,536 octets | 31 us | the 24 B of the error |
+| a pointer of 8,193 octets refused for its length | 8,193 octets, ASCII | 4.6 us | the 16 B of the error |
+| a fragment of 65,537 octets refused for its length | 65,537 octets | 36 us | the 16 B of the error |
+| a text of more than four times the maximum in octets, refused for its length | any | 7 to 8 ns | the 16 B of the error |
 
-A read costs about 0.55 ns an octet for a pointer of ASCII and 1.8 ns for a fragment, whatever the
+A read costs about 0.03 ns an octet for a pointer of ASCII and 1.9 ns for a fragment, whatever the
 size, and the dearest read, of a fragment that mixes plain octets with encoded ones and escapes, 3.5
-ns an octet. The dearest refusal costs what a read of the text costs, since the text is scanned to
-its end for a fault of the encoding before any other. `Valid` makes nothing. A parsed pointer keeps
+ns an octet. A text between the maximum and four times it in octets is counted to find its length
+too: about 0.55 ns an octet of ASCII. The dearest refusal costs what a read of the text costs,
+since the text is scanned to its end for a fault of the encoding before any other. `Valid` makes
+nothing. A parsed pointer keeps
 the bytes of its text and a 16-byte header, and Go rounds a block up to its size class, so what a
 fragment makes is a little more than the octets that it stands for.
 
 ## Requirements
 
 Go 1.27 or later, the first in which `encoding/json/jsontext` builds with no experiment set, and
-nothing else: the package uses the standard library alone.
+one dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) v1.0.0, which
+counts the length in code points. It is fetched from GitHub through `ltr8.io`'s `go-import` tag:
+set `GOPRIVATE=ltr8.io/*,github.com/ltr8-io/*` so that Go asks no proxy or checksum database
+for it.
 
 ## Building
 
 ```sh
+export GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*
 ./scripts/fetch-references.sh    # the conformance suite the tests read, from the hub
 test -z "$(gofmt -l .)"
 go mod tidy -diff

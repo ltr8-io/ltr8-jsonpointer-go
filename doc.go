@@ -12,9 +12,10 @@
 // its octets. A text that is no UTF-8 is refused for [ReasonEncoding], and nothing is read as
 // another character in its place.
 //
-// A read holds the text to a length: 1,024 octets for a pointer and 8,192 for a fragment, and
-// [NewParser] and [NewFragmentParser] raise them to 8,192 and 65,536 at most. The length is judged
-// before any byte of the text is read, and a text past it is refused with a [*ConstraintError].
+// A read holds the text to a length in code points: 1,024 for a pointer and 8,192 for a fragment,
+// and [NewParser] and [NewFragmentParser] raise them to 8,192 and 65,536 at most. The length is
+// judged before the text's form is, by ltr8-unicode-units, which reads no more of the text than the
+// answer needs, and a text past it is refused with a [*ConstraintError].
 // Making a pointer from tokens and writing one are not limited.
 //
 // A conversion makes a [jsontext.Pointer] of any string, so a value may be no pointer. [Child] and

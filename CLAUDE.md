@@ -6,7 +6,8 @@ pointer against no document.
 
 `scan.go` judges a text by the layers of the contract, and `parser.go` holds the options, the
 `Parser` and the reads. `write.go` makes a pointer of tokens and writes a fragment, `token.go`
-answers the questions of a token, and `errors.go` holds the refusals. It has no dependency: the
+answers the questions of a token, and `errors.go` holds the refusals. It has one dependency,
+ltr8-unicode-units, for the length in code points and the index of a fault of a pointer's UTF-8: the
 value is the standard library's `jsontext.Pointer`, and a text is a `string`. The package never
 hands a read to the host's: `jsontext.Pointer.IsValid` takes a text of any length, `AppendToken`
 writes U+FFFD for a byte that is no UTF-8, and `net/url` takes what RFC 3986 refuses.
@@ -46,6 +47,7 @@ Five rules are the project's:
 **This list is the CI job, in order** (`.github/workflows/ci.yml`).
 
 ```bash
+export GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*
 ./scripts/fetch-references.sh      # the hub's suite, at its pinned commit
 test -z "$(gofmt -l .)"
 go mod tidy -diff
@@ -102,8 +104,9 @@ standards' `docs/port-setup.md`, Go, Release.
 
 ## Conventions
 
-- Go 1.27.0 and no dependency, for the tests too. No `unsafe` but in `guard_test.go`, and no
-  `reflect` outside the tests.
+- Go 1.27.0 and one dependency, `ltr8.io/unicode-units` v1.0.0, for the tests too, with
+  `GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*` in every command and in CI: never ask a proxy of it.
+  No `unsafe` but in `guard_test.go`, and no `reflect` outside the tests.
 - **A comment says why, never what.** Present tense, current contract: no dates, no "used to", no
   "no longer". An edit deletes the comments it makes untrue. A doc comment of the public surface is
   the one place a comment says what.
@@ -126,7 +129,7 @@ Each is easy to break silently; the test that holds it is named.
   surrogate has none; and `ENCODING`: its token is bytes, and a token to write holds none. The 16
   cases of `ENCODING` hold a lone surrogate too, so they are among the 122, and the reader counts
   each capability's cases and asserts both. It has `octets`, since a string holds any octets, and
-  runs those 508, and the 4 that state an option below 0. The counts are asserted, by family, by
+  runs those 522, and the 4 that state an option below 0. The counts are asserted, by family, by
   format and in all, and against the hub's README; the suite is at its pin
   (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never skips
   (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
@@ -151,14 +154,15 @@ Each is easy to break silently; the test that holds it is named.
   encoding, then `START` and then `ESCAPE`. An index counts bytes, and in a fragment a fault of an
   octet is at the byte that writes it (`TestHub`, the families `first-fault` and `percent-utf8`;
   `TestEveryShortTextAgainstASecondReading`).
-- **The length counts octets as the text is written, and is judged first**, from the length alone,
-  before any byte is read. The test maps memory that faults for every byte of the text, so a scan
-  before the judgement or a count that reads the text is a failed test and no crash
+- **The length counts code points as the text is written, and is judged first**, by
+  ltr8-unicode-units, which reads nothing of a text that its size settles: more than four times the
+  maximum in bytes, or fewer than a minimum. The test maps memory that faults for every byte of
+  such a text, so a scan before the judgement is a failed test and no crash
   (`TestNoTextThatTheOptionsRefuseIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`,
-  `TestTheLengthIsOfOctetsAsWritten`). It is built for darwin and linux, and holds `unsafe`, which
-  no other file may.
-- **The defaults are 1,024 octets for a pointer and 8,192 for a fragment, and the upper bounds
-  8,192 and 65,536**, and one octet more is refused (`TestTheDefaultAndTheUpperBound`). A
+  `TestTheLengthIsOfCodePointsAsWritten`). It is built for darwin and linux, and holds `unsafe`,
+  which no other file may.
+- **The defaults are 1,024 code points for a pointer and 8,192 for a fragment, and the upper
+  bounds 8,192 and 65,536**, and one more is refused (`TestTheDefaultAndTheUpperBound`). A
   `MinLength` alone raises no maximum, and a 0 is a number that a caller sets (`TestAZeroIsSet`).
 - **Options that admit nothing make no parser**, each message compared whole, each rule broken
   alone, for a pointer and for a fragment (`TestOptions`). The `Parser` beside the error is the
@@ -195,7 +199,7 @@ Each is easy to break silently; the test that holds it is named.
 - **The public surface is what `docs/surface.md` lists, and each name is documented**
   (`TestThePublicSurface`), by kind as well: the types are their own, an error is a pointer's, the
   fields are exact, none embedded, and the pointer is the standard library's
-  (`TestTheKindOfEachName`). **There is no dependency** (`TestNoDependency`).
+  (`TestTheKindOfEachName`). **There is one dependency, ltr8-unicode-units** (`TestOneDependency`).
 - **The README's examples are the example tests** (`TestReadmeExamplesAreRun`).
 - **No literal control character, and no prose line past 100 columns**
   (`TestNoLiteralControlCharacters`, `TestLinesAreWithin100Columns`).

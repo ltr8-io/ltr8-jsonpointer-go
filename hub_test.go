@@ -40,16 +40,16 @@ var formats = map[string]suiteFormat{
 // format, as the hub's README counts them. A moved pin changes them, and shows here what it brings.
 var wantCases = map[string]int{
 	"array-index": 167, "beyond-ascii": 508, "choice-array-index-bound": 16, "choice-fragment-input": 16,
-	"choice-length-limit": 171, "choice-lone-surrogates": 60, "escapes": 156, "first-fault": 176,
+	"choice-length-limit": 185, "choice-lone-surrogates": 60, "escapes": 156, "first-fault": 176,
 	"fragment-escapes": 156, "fragment-grammar": 282, "fragment-spellings": 192, "grammar": 424,
 	"host-patterns": 48, "module-tables": 141, "octets": 421, "percent-utf8": 283, "rfc-examples": 50,
 	"sampled": 300, "writes": 322,
 }
 
-var wantFormats = map[string]int{"pointer": 1820, "fragment": 1767, "array-index": 302}
+var wantFormats = map[string]int{"pointer": 1827, "fragment": 1774, "array-index": 302}
 
 const (
-	wantCasesTotal = 3889
+	wantCasesTotal = 3903
 	// wantLoneSurrogates is the cases of the capability this port declares that it lacks: a Go
 	// string is bytes, and a lone surrogate has none. The port also declares that it lacks
 	// ENCODING, the reason of a token to write that holds one. Those 16 cases hold a lone
@@ -59,7 +59,7 @@ const (
 	// wantOctets is the cases of the capability this port has: a case that holds octets, which the
 	// one read of a string serves, since a Go string holds any octets. They are run, and their
 	// number is asserted.
-	wantOctets = 508
+	wantOctets = 522
 	// wantNegative is the cases that state an option below 0, which this port's int holds, and
 	// refuses: the contract's four, run and not skipped.
 	wantNegative = 4

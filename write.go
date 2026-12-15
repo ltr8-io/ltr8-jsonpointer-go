@@ -38,7 +38,7 @@ func FromTokens(tokens ...string) (jsontext.Pointer, error) {
 // not limited; on a 32-bit platform a text whose written form is over 2 GiB panics or runs out of
 // memory. The pointer beside an error is the empty one.
 func Child(pointer jsontext.Pointer, token string) (jsontext.Pointer, error) {
-	if reason, index := scanPointer(string(pointer)); reason != "" {
+	if reason, index := scanPointer(string(pointer), true); reason != "" {
 		return "", &ParseError{Reason: reason, Index: index}
 	}
 	if !utf8.ValidString(token) {
@@ -85,7 +85,7 @@ const upperHex = "0123456789ABCDEF"
 // pointer that has nothing to encode is its own fragment, the string itself.
 func Fragment(pointer jsontext.Pointer) (string, error) {
 	text := string(pointer)
-	if reason, index := scanPointer(text); reason != "" {
+	if reason, index := scanPointer(text, true); reason != "" {
 		return "", &ParseError{Reason: reason, Index: index}
 	}
 	encoded := 0

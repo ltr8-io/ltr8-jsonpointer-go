@@ -31,10 +31,14 @@ func guardedText(t *testing.T, n int) string {
 	return unsafe.String(&mem[0], n)
 }
 
-// The length is judged before any byte of the text is read. Every text here is of memory that
-// faults, so a scan before the judgement, or a count that reads the text, is a failed test and no
-// crash. Each is refused as the length says, for each entry point, in both forms, at the default,
-// below a least and past a maximum that a caller sets and past the upper bound.
+// The length is judged before any byte of the text is read, where its size settles it. The limits
+// count code points, and a character is one to four bytes: a text of more than four times a maximum
+// in bytes is over it whatever its bytes are, and one of fewer than a least is under it. Every text
+// here is of memory that faults, so a scan before the judgement, or a count that reads the text, is
+// a failed test and no crash. A text between the two sizes is counted as far as it needs, and the
+// units library's own tests hold that. Each is refused as the length says, for each entry point,
+// in both forms, at the default, below a least and past a maximum that a caller sets and past the
+// upper bound.
 func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 	debug.SetPanicOnFault(true)
 	t.Cleanup(func() { debug.SetPanicOnFault(false) })
@@ -61,15 +65,15 @@ func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 		min, max   *int
 		constraint jsonpointer.Constraint
 	}{
-		{"a pointer past the default", false, 1025, nil, nil, jsonpointer.ConstraintMaxLength},
-		{"a pointer past a maximum", false, 65, nil, new(64), jsonpointer.ConstraintMaxLength},
-		{"a pointer past the upper bound", false, 8193, nil, new(8192), jsonpointer.ConstraintMaxLength},
-		{"a pointer of no maximum, past the default", false, 1025, new(8), nil, jsonpointer.ConstraintMaxLength},
+		{"a pointer past the default", false, 4097, nil, nil, jsonpointer.ConstraintMaxLength},
+		{"a pointer past a maximum", false, 257, nil, new(64), jsonpointer.ConstraintMaxLength},
+		{"a pointer past the upper bound", false, 32769, nil, new(8192), jsonpointer.ConstraintMaxLength},
+		{"a pointer of no maximum, past the default", false, 4097, new(8), nil, jsonpointer.ConstraintMaxLength},
 		{"a pointer below a least", false, 7, new(8), new(64), jsonpointer.ConstraintMinLength},
 		{"a pointer of 0 bytes below a least", false, 0, new(1), nil, jsonpointer.ConstraintMinLength},
-		{"a fragment past the default", true, 8193, nil, nil, jsonpointer.ConstraintMaxLength},
-		{"a fragment past a maximum", true, 65, nil, new(64), jsonpointer.ConstraintMaxLength},
-		{"a fragment past the upper bound", true, 65537, nil, new(65536), jsonpointer.ConstraintMaxLength},
+		{"a fragment past the default", true, 32769, nil, nil, jsonpointer.ConstraintMaxLength},
+		{"a fragment past a maximum", true, 257, nil, new(64), jsonpointer.ConstraintMaxLength},
+		{"a fragment past the upper bound", true, 262145, nil, new(65536), jsonpointer.ConstraintMaxLength},
 		{"a fragment below a least", true, 7, new(8), new(64), jsonpointer.ConstraintMinLength},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -3,11 +3,13 @@ package jsonpointer
 import (
 	"encoding/json/jsontext"
 	"fmt"
+
+	units "ltr8.io/unicode-units"
 )
 
 const (
-	// The default maximum lengths, in octets of the text. They are the library's, and no
-	// standard's: RFC 6901 bounds no pointer and RFC 3986 no fragment.
+	// The default maximum lengths, in code points of the text as written. They are the library's,
+	// and no standard's: RFC 6901 bounds no pointer and RFC 3986 no fragment.
 	defaultPointerMax  = 1024
 	defaultFragmentMax = 8192
 	// The upper bounds, eight times the defaults.
@@ -22,16 +24,17 @@ const (
 	ofFragments
 )
 
-// A ParserOptions holds the options of a [Parser]: the length of the text that it reads, in octets.
-// Each is an option set where it is not nil, since 0 is a number that a caller sets, and a nil one
-// is not set. A caller writes one as new(64).
+// A ParserOptions holds the options of a [Parser]: the length of the text that it reads, in code
+// points, a byte that is no UTF-8 counting one by itself as section 3.9 of the Unicode Standard
+// counts it. Each is an option set where it is not nil, since 0 is a number that a caller sets, and
+// a nil one is not set. A caller writes one as new(64).
 type ParserOptions struct {
-	// MinLength admits a text of at least this many octets. It is 0 or more, and no more than the
-	// maximum.
+	// MinLength admits a text of at least this many code points. It is 0 or more, and no more
+	// than the maximum.
 	MinLength *int
-	// MaxLength admits a text of at most this many octets, where 0 admits the empty text alone.
-	// For a pointer it is 0 to 8,192 and 1,024 where it is not set. For a fragment it is 0 to
-	// 65,536 and 8,192 where it is not set.
+	// MaxLength admits a text of at most this many code points, where 0 admits the empty text
+	// alone. For a pointer it is 0 to 8,192 and 1,024 where it is not set. For a fragment it is 0
+	// to 65,536 and 8,192 where it is not set.
 	MaxLength *int
 }
 
@@ -110,12 +113,12 @@ func (p Parser) Parse(text string) (jsontext.Pointer, error) {
 // Valid reports whether text is one that [Parser.Parse] reads. It makes nothing and allocates
 // nothing. The zero Parser panics.
 func (p Parser) Valid(text string) bool {
-	constraint, reason, _ := p.judge(text)
+	constraint, reason, _ := p.judge(text, false)
 	return constraint == "" && reason == ""
 }
 
 func (p Parser) read(text string) (jsontext.Pointer, error) {
-	constraint, reason, index := p.judge(text)
+	constraint, reason, index := p.judge(text, true)
 	switch {
 	case constraint != "":
 		return "", &ConstraintError{Constraint: constraint}
@@ -128,15 +131,16 @@ func (p Parser) read(text string) (jsontext.Pointer, error) {
 	return jsontext.Pointer(text), nil
 }
 
-// judge says why a text is refused, or nothing where it is read. The length comes first and reads
-// no byte of the text. It builds an error only where there is a refusal.
-func (p Parser) judge(text string) (Constraint, Reason, int) {
+// judge says why a text is refused, or nothing where it is read. The length comes first, in code
+// points: ltr8-unicode-units reads no byte of a text that its size settles, and no more of another
+// than the count needs. A caller that wants no index makes no error for one.
+func (p Parser) judge(text string, wantIndex bool) (Constraint, Reason, int) {
 	switch {
 	case p.reads == ofNothing:
 		panic("jsonpointer: the zero Parser reads nothing; NewParser and NewFragmentParser make one")
-	case len(text) < p.min:
+	case units.ShorterThanCodePoints(text, int64(p.min)):
 		return ConstraintMinLength, "", 0
-	case len(text) > p.max:
+	case units.LongerThanCodePoints(text, int64(p.max)):
 		return ConstraintMaxLength, "", 0
 	}
 	var reason Reason
@@ -144,7 +148,7 @@ func (p Parser) judge(text string) (Constraint, Reason, int) {
 	if p.reads == ofFragments {
 		reason, index = scanFragment(text)
 	} else {
-		reason, index = scanPointer(text)
+		reason, index = scanPointer(text, wantIndex)
 	}
 	return "", reason, index
 }
@@ -157,7 +161,7 @@ var (
 // Parse reads the text of a JSON Pointer, RFC 6901 section 3: the empty text, or each reference
 // token after a "/", where "~0" stands for "~" and "~1" for "/". Every other character stands for
 // itself, a control character, a space, "%", "#" and any beyond ASCII among them. A text that is
-// no UTF-8 is refused, and so is one past 1,024 octets, which [NewParser] raises to 8,192.
+// no UTF-8 is refused, and so is one past 1,024 code points, which [NewParser] raises to 8,192.
 //
 // The pointer is the text itself, as the string that it is, so one made from part of a larger text
 // keeps the larger text in memory. [strings.Clone] frees it. A refusal is a [*ParseError] or a
@@ -176,7 +180,7 @@ func Valid(text string) bool {
 // URI, as a URI parser hands it back: a "#" is refused like any other character the grammar does
 // not admit, and so is any character beyond ASCII. Any octet may be percent-encoded, with a digit
 // of either case. The octets that the text stands for are the pointer's text, which [Parse] reads.
-// A text past 8,192 octets is refused, which [NewFragmentParser] raises to 65,536.
+// A text past 8,192 code points is refused, which [NewFragmentParser] raises to 65,536.
 //
 // The pointer is the text decoded: the fragment itself where it holds no "%", which a larger text
 // then stays in memory for, and a new string otherwise. A refusal is as [Parse]'s, and its index is

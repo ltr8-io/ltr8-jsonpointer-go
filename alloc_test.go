@@ -62,6 +62,8 @@ func TestNoReadAllocatesWhereItNeedNot(t *testing.T) {
 }
 
 // A refusal allocates its error alone, whatever the length of the text and wherever the fault is.
+// A pointer refused for its encoding is the one that makes two: ltr8-unicode-units' refusal, which
+// gives the index of the fault and is not kept, and the error.
 func TestARefusalOverALongTextAllocatesItsErrorAlone(t *testing.T) {
 	big, err := jsonpointer.NewFragmentParser(jsonpointer.ParserOptions{MaxLength: new(65536)})
 	if err != nil {
@@ -76,18 +78,19 @@ func TestARefusalOverALongTextAllocatesItsErrorAlone(t *testing.T) {
 		name   string
 		parser jsonpointer.Parser
 		text   string
+		want   float64
 	}{
-		{"a pointer, ESCAPE at the end", pointers, "/" + strings.Repeat("a", 8189) + "~"},
-		{"a pointer, ENCODING at the end", pointers, "/" + e8k + "\xe3\x81"},
-		{"a fragment, ENCODING at the end", big, "/" + a8k + "%E3%81"},
-		{"a fragment, ESCAPE at the end", big, "/" + a8k + "~"},
-		{"a fragment, CHARACTER at the end", big, "/" + a8k + "#"},
-		{"a fragment, PERCENT at the end", big, "/" + a8k + "%"},
+		{"a pointer, ESCAPE at the end", pointers, "/" + strings.Repeat("a", 8189) + "~", 1},
+		{"a pointer, ENCODING at the end", pointers, "/" + e8k + "\xe3\x81", 2},
+		{"a fragment, ENCODING at the end", big, "/" + a8k + "%E3%81", 1},
+		{"a fragment, ESCAPE at the end", big, "/" + a8k + "~", 1},
+		{"a fragment, CHARACTER at the end", big, "/" + a8k + "#", 1},
+		{"a fragment, PERCENT at the end", big, "/" + a8k + "%", 1},
 	} {
 		if _, err := tc.parser.Parse(tc.text); err == nil {
 			t.Fatalf("%s: read", tc.name)
 		}
-		if got := allocs(func() { sinkPointer, sinkError = tc.parser.Parse(tc.text) }); got != 1 || sinkError == nil {
+		if got := allocs(func() { sinkPointer, sinkError = tc.parser.Parse(tc.text) }); got != tc.want || sinkError == nil {
 			t.Errorf("%s: %v allocations, %v", tc.name, got, sinkError)
 		}
 	}
@@ -180,7 +183,7 @@ func TestTheBytesThatAReadMakes(t *testing.T) {
 	pointer += "a"
 	encoded := "/" + strings.Repeat("%61", 21845) // 65,536 octets, 21,846 decoded.
 	plain := "/" + strings.Repeat("a", 65535)
-	badPointer, badFragment, longPointer := pointer[:8191]+"~", encoded[:65535]+"#", pointer+"a"
+	badPointer, badFragment, longPointer := pointer[:8191]+"~", encoded[:65535]+"#", "/"+strings.Repeat("a", 8192)
 	mixed := strings.Repeat("/a%7E0b~1c", 6553) + "/aaaaa"
 	if len(pointer) != 8192 || len(mixed) != 65536 || len(encoded) != 65536 {
 		t.Fatal(len(pointer), len(mixed), len(encoded))

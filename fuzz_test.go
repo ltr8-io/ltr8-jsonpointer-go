@@ -51,12 +51,13 @@ func FuzzRead(f *testing.F) {
 		} else {
 			reason, index = secondPointer(text)
 		}
+		points := secondCodePoints(text)
 		switch {
-		case len(text) < lo:
+		case points < lo:
 			if refusal, ok := err.(*jsonpointer.ConstraintError); !ok || refusal.Constraint != jsonpointer.ConstraintMinLength {
 				t.Fatalf("%q %s: %v", text, describe(minP, maxP), err)
 			}
-		case len(text) > hi:
+		case points > hi:
 			if refusal, ok := err.(*jsonpointer.ConstraintError); !ok || refusal.Constraint != jsonpointer.ConstraintMaxLength {
 				t.Fatalf("%q %s: %v", text, describe(minP, maxP), err)
 			}

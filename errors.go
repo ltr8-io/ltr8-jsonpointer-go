@@ -59,16 +59,16 @@ func (e *ParseError) Error() string {
 type Constraint string
 
 const (
-	// ConstraintMinLength: the text holds fewer octets than MinLength.
+	// ConstraintMinLength: the text holds fewer code points than MinLength.
 	ConstraintMinLength Constraint = "MinLength"
-	// ConstraintMaxLength: the text holds more octets than MaxLength, or than the default where
-	// MaxLength is not set: 1,024 for a pointer and 8,192 for a fragment.
+	// ConstraintMaxLength: the text holds more code points than MaxLength, or than the default
+	// where MaxLength is not set: 1,024 for a pointer and 8,192 for a fragment.
 	ConstraintMaxLength Constraint = "MaxLength"
 )
 
-// A ConstraintError is the refusal of a text for its length, judged before any byte of it is read,
-// so the text may be a pointer or not. It holds nothing of the text, and its message quotes none of
-// it.
+// A ConstraintError is the refusal of a text for its length, judged before its form is, so the
+// text may be a pointer or not. The count reads no more of the text than the answer needs. It
+// holds nothing of the text, and its message quotes none of it.
 type ConstraintError struct {
 	// Constraint is the option that the length breaks.
 	Constraint Constraint

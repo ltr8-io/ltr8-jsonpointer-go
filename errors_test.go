@@ -50,7 +50,7 @@ func TestErrorsHoldNoText(t *testing.T) {
 		{"ENCODING", second(jsonpointer.Parse("/" + secret + "\xff" + secret)), "jsonpointer: the text is not well-formed UTF-8, at byte 14"},
 		{"CHARACTER", second(jsonpointer.ParseFragment("/" + secret)), "jsonpointer: a character that a fragment does not admit, at byte 2"},
 		{"PERCENT", second(jsonpointer.ParseFragment("/a%4")), "jsonpointer: a % that two hexadecimal digits do not follow, at byte 2"},
-		{"MaxLength", second(jsonpointer.Parse("/" + strings.Repeat(secret, 100))), "jsonpointer: the text is longer than MaxLength"},
+		{"MaxLength", second(jsonpointer.Parse("/" + strings.Repeat(secret, 1000))), "jsonpointer: the text is longer than MaxLength"},
 		{"MinLength", second(minimum(t, "/"+secret)), "jsonpointer: the text is shorter than MinLength"},
 		{"a token", second(jsonpointer.FromTokens(secret, "\xff"+secret)), "jsonpointer: token 1 is not well-formed UTF-8"},
 		{"a token of Child", second(jsonpointer.Child("/"+secret, "\xff"+secret)), "jsonpointer: the token is not well-formed UTF-8"},
