@@ -260,8 +260,17 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[jsonpointer.ParserOptions](), []field{
 			{"MinLength", reflect.TypeFor[*int]()}, {"MaxLength", reflect.TypeFor[*int]()}}},
 	} {
-		if tc.typ.NumField() != len(tc.fields) {
-			t.Errorf("%v has %d fields, want %d", tc.typ, tc.typ.NumField(), len(tc.fields))
+		// The exported fields come first and are the public ones; any after them are private.
+		public := 0
+		for i := range tc.typ.NumField() {
+			if tc.typ.Field(i).IsExported() {
+				public++
+			} else if i < len(tc.fields) {
+				t.Errorf("%v field %d is private, before the public ones", tc.typ, i)
+			}
+		}
+		if public != len(tc.fields) {
+			t.Errorf("%v has %d exported fields, want %d", tc.typ, public, len(tc.fields))
 			continue
 		}
 		for i, want := range tc.fields {

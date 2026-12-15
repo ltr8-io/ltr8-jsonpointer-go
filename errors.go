@@ -72,14 +72,29 @@ const (
 type ConstraintError struct {
 	// Constraint is the option that the length breaks.
 	Constraint Constraint
+
+	// limit is the bound that the text broke, in code points, and stated says that it is set: a
+	// refusal that a parser makes states its limit in its message, and one that a caller makes
+	// states none. A limit of 0 is a real one, so it cannot stand for "not stated".
+	limit  int
+	stated bool
 }
 
-// Error names the option that the text's length breaks.
+// Error names the option that the text's length breaks, and the limit in code points where the
+// refusal is a parser's.
 func (e *ConstraintError) Error() string {
 	switch e.Constraint {
 	case ConstraintMinLength:
+		if e.stated {
+			return "jsonpointer: the text is shorter than MinLength, " +
+				strconv.Itoa(e.limit) + " code points"
+		}
 		return "jsonpointer: the text is shorter than MinLength"
 	case ConstraintMaxLength:
+		if e.stated {
+			return "jsonpointer: the text is longer than MaxLength, " +
+				strconv.Itoa(e.limit) + " code points"
+		}
 		return "jsonpointer: the text is longer than MaxLength"
 	}
 	return "jsonpointer: the text breaks " + string(e.Constraint)

@@ -121,7 +121,7 @@ func (p Parser) read(text string) (jsontext.Pointer, error) {
 	constraint, reason, index := p.judge(text, true)
 	switch {
 	case constraint != "":
-		return "", &ConstraintError{Constraint: constraint}
+		return "", &ConstraintError{Constraint: constraint, limit: index, stated: true}
 	case reason != "":
 		return "", &ParseError{Reason: reason, Index: index}
 	}
@@ -133,15 +133,16 @@ func (p Parser) read(text string) (jsontext.Pointer, error) {
 
 // judge says why a text is refused, or nothing where it is read. The length comes first, in code
 // points: ltr8-unicode-units reads no byte of a text that its size settles, and no more of another
-// than the count needs. A caller that wants no index makes no error for one.
+// than the count needs. A caller that wants no index makes no error for one. Beside a constraint,
+// the number is its limit, and beside a reason it is the index.
 func (p Parser) judge(text string, wantIndex bool) (Constraint, Reason, int) {
 	switch {
 	case p.reads == ofNothing:
 		panic("jsonpointer: the zero Parser reads nothing; NewParser and NewFragmentParser make one")
 	case units.ShorterThanCodePoints(text, int64(p.min)):
-		return ConstraintMinLength, "", 0
+		return ConstraintMinLength, "", p.min
 	case units.LongerThanCodePoints(text, int64(p.max)):
-		return ConstraintMaxLength, "", 0
+		return ConstraintMaxLength, "", p.max
 	}
 	var reason Reason
 	var index int

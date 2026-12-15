@@ -76,7 +76,7 @@ _, err = jsonpointer.Parse("/" + strings.Repeat("a", 1024))
 fmt.Println(err)
 // Output:
 // ESCAPE 2
-// jsonpointer: the text is longer than MaxLength
+// jsonpointer: the text is longer than MaxLength, 1024 code points
 ```
 
 A text is a `string`, which holds any bytes, so the one read serves a text and its octets. A text
@@ -184,7 +184,7 @@ fmt.Println(err)
 _, err = jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(8193)})
 fmt.Println(err)
 // Output:
-// jsonpointer: the text is longer than MaxLength
+// jsonpointer: the text is longer than MaxLength, 1024 code points
 // <nil>
 // jsonpointer: MaxLength is 8193, above 8192
 ```
@@ -235,8 +235,8 @@ The largest texts that the options admit:
 | `ParseFragment` | 65,536 octets, every one of them encoded (`%41%42%43` and so on) | 108 us | 24,576 B, once |
 | `ParseFragment` | 65,536 octets of `a%7E0b~1c` repeated, plain octets among the encoded and the escapes: the dearest read found | 232 us | 57,344 B, once |
 | a pointer refused at its last character, `ESCAPE` | 8,192 octets | 0.22 us | the 24 B of the error |
-| a pointer refused at its last character, `ENCODING` | 8,192 octets | 3.7 us | 48 B, twice: the error, and ltr8-unicode-units' refusal for the index |
-| the same, of characters cut at the end | 8,192 octets | 22 us | 48 B, twice |
+| a pointer refused at its last character, `ENCODING` | 8,192 octets | 3.7 us | 48 B in two allocations: the error, and ltr8-unicode-units' refusal for the index |
+| the same, of characters cut at the end | 8,192 octets | 22 us | 48 B in two allocations |
 | a fragment refused at its last character, `ESCAPE` or `ENCODING` | 65,536 octets | 115 us | the 24 B of the error |
 | a fragment refused at its last character, `CHARACTER` or `PERCENT` | 65,536 octets | 31 us | the 24 B of the error |
 | a pointer of 8,193 octets refused for its length | 8,193 octets, ASCII | 4.6 us | the 16 B of the error |

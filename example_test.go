@@ -35,7 +35,7 @@ func ExampleParse() {
 	fmt.Println(err)
 	// Output:
 	// ESCAPE 2
-	// jsonpointer: the text is longer than MaxLength
+	// jsonpointer: the text is longer than MaxLength, 1024 code points
 }
 
 func ExampleParseFragment() {
@@ -96,7 +96,7 @@ func ExampleNewParser() {
 	_, err = jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(8193)})
 	fmt.Println(err)
 	// Output:
-	// jsonpointer: the text is longer than MaxLength
+	// jsonpointer: the text is longer than MaxLength, 1024 code points
 	// <nil>
 	// jsonpointer: MaxLength is 8193, above 8192
 }
