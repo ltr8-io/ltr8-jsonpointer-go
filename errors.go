@@ -24,11 +24,11 @@ const (
 	ReasonEscape Reason = "ESCAPE"
 )
 
-// A ParseError is the refusal of a text that is no pointer, or no fragment. It holds nothing of
+// A SyntaxError is the refusal of a text that is no pointer, or no fragment. It holds nothing of
 // the text, and its message quotes none of it. Where a text has several faults the reason is the
 // first of the lowest layer that refuses: the fragment's grammar, then the encoding, then the
 // pointer's START and then ESCAPE.
-type ParseError struct {
+type SyntaxError struct {
 	// Reason is why the text is refused.
 	Reason Reason
 	// Index counts bytes from the start of the text given. The bytes before it are the text's,
@@ -37,7 +37,7 @@ type ParseError struct {
 }
 
 // Error says what is wrong and where, and quotes none of the text.
-func (e *ParseError) Error() string {
+func (e *SyntaxError) Error() string {
 	at := ", at byte " + strconv.Itoa(e.Index)
 	switch e.Reason {
 	case ReasonCharacter:
@@ -72,28 +72,37 @@ const (
 type ConstraintError struct {
 	// Constraint is the option that the length breaks.
 	Constraint Constraint
-
-	// limit is the bound that the text broke, in code points, and stated says that it is set: a
-	// refusal that a parser makes states its limit in its message, and one that a caller makes
-	// states none. A limit of 0 is a real one, so it cannot stand for "not stated".
-	limit  int
-	stated bool
+	// Bound is the MinLength or the MaxLength that the text was held to, in code points. It is a
+	// figure of the option and nothing of the text. A bound of 0 is a real one, and -1 says that
+	// the error states none: only an error that a caller builds does.
+	Bound int
 }
+
+// A ParserError is a refusal of a read: a [*SyntaxError] or a [*ConstraintError], and no other
+// type implements it. A caller finds either with errors.As and a pointer to a ParserError. A later
+// version may add a kind of refusal, so a type switch over a ParserError has a default.
+type ParserError interface {
+	error
+	parserError()
+}
+
+func (*SyntaxError) parserError()     {}
+func (*ConstraintError) parserError() {}
 
 // Error names the option that the text's length breaks, and the limit in code points where the
 // refusal is a parser's.
 func (e *ConstraintError) Error() string {
 	switch e.Constraint {
 	case ConstraintMinLength:
-		if e.stated {
+		if e.Bound >= 0 {
 			return "jsonpointer: the text is shorter than MinLength, " +
-				strconv.Itoa(e.limit) + " code points"
+				strconv.Itoa(e.Bound) + " code points"
 		}
 		return "jsonpointer: the text is shorter than MinLength"
 	case ConstraintMaxLength:
-		if e.stated {
+		if e.Bound >= 0 {
 			return "jsonpointer: the text is longer than MaxLength, " +
-				strconv.Itoa(e.limit) + " code points"
+				strconv.Itoa(e.Bound) + " code points"
 		}
 		return "jsonpointer: the text is longer than MaxLength"
 	}

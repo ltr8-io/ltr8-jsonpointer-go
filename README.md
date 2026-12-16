@@ -48,7 +48,7 @@ of the text frees it.
 
 ### What it refuses
 
-A read of a text that is no pointer gives a `*ParseError`, which `errors.AsType` or `errors.As`
+A read of a text that is no pointer gives a `*SyntaxError`, which `errors.AsType` or `errors.As`
 finds. Its `Reason` is one of five, the same in every port of the project, and its `Index` counts
 bytes from the start of the text given:
 
@@ -69,7 +69,7 @@ included, and a fragment of a space and a bad `%` is refused at the first of the
 
 ```go
 _, err := jsonpointer.Parse("/a~2")
-if refusal, ok := errors.AsType[*jsonpointer.ParseError](err); ok {
+if refusal, ok := errors.AsType[*jsonpointer.SyntaxError](err); ok {
 	fmt.Println(refusal.Reason, refusal.Index)
 }
 _, err = jsonpointer.Parse("/" + strings.Repeat("a", 1024))
@@ -154,7 +154,7 @@ or judge the value that was read with `Valid`, which refuses `abc` and `/a~2`. A
 these (`TestWhatTheHostPutsIntoAPointer`).
 
 `Child` and `Fragment` judge their pointer by its form first, and refuse one that is none with the
-`*ParseError` that `Parse` gives its text, the same reason and index. The pointer is judged before
+`*SyntaxError` that `Parse` gives its text, the same reason and index. The pointer is judged before
 the token. They bound no length: a pointer longer than a read admits is extended and written in
 full. `FromTokens` and `Parse` are given no pointer, and what each answers with no error is always
 one.
@@ -190,7 +190,10 @@ fmt.Println(err)
 ```
 
 A text past the maximum is refused with a `*ConstraintError`, which names the option, `MinLength`
-or `MaxLength`, and no index. An option is a pointer, `nil` where it is not set, since a
+or `MaxLength`, and holds the figure the text was held to as `Bound`, in code points, and no index.
+Either refusal is a `ParserError`, an interface that `*SyntaxError` and `*ConstraintError` alone
+implement, so `errors.As` finds either by it and a type switch over one has a `default`: a later
+version may add a kind. An option is a pointer, `nil` where it is not set, since a
 `MaxLength` of 0 is a number that a caller sets: it admits the empty text alone. `NewParser`
 refuses options that admit nothing: one below 0, a `MaxLength` past its upper bound, and a
 `MinLength` past the maximum, which is the default where `MaxLength` is not set. **The error is

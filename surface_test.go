@@ -20,10 +20,10 @@ import (
 // The surface is what the hub's docs/surface.md lists for the Go and nothing more: what is public
 // after 1.0.0 cannot be taken away. A name added here is added to the hub's docs/surface.md too.
 var wantSurface = []string{
-	"ArrayIndex", "Child", "Constraint", "ConstraintError", "ConstraintError.Constraint", "ConstraintError.Error",
+	"ArrayIndex", "Child", "Constraint", "ConstraintError", "ConstraintError.Bound", "ConstraintError.Constraint", "ParserError", "ConstraintError.Error",
 	"ConstraintMaxLength", "ConstraintMinLength", "Fragment", "FromTokens", "IsAfterLast", "IsArrayIndex",
-	"NewFragmentParser", "NewParser", "Parse", "ParseError", "ParseError.Error", "ParseError.Index",
-	"ParseError.Reason", "ParseFragment", "Parser", "Parser.Parse", "Parser.Valid", "ParserOptions",
+	"NewFragmentParser", "NewParser", "Parse", "SyntaxError", "SyntaxError.Error", "SyntaxError.Index",
+	"SyntaxError.Reason", "ParseFragment", "Parser", "Parser.Parse", "Parser.Valid", "ParserOptions",
 	"ParserOptions.MaxLength", "ParserOptions.MinLength", "Reason", "ReasonCharacter", "ReasonEncoding",
 	"ReasonEscape", "ReasonPercent", "ReasonStart", "TokenError", "TokenError.Error", "TokenError.Reason",
 	"TokenError.Token", "Valid", "ValidFragment",
@@ -229,13 +229,13 @@ func TestTheKindOfEachName(t *testing.T) {
 		}
 	}
 	errorType := reflect.TypeFor[error]()
-	for _, value := range []any{jsonpointer.ParseError{}, jsonpointer.ConstraintError{}, jsonpointer.TokenError{},
+	for _, value := range []any{jsonpointer.SyntaxError{}, jsonpointer.ConstraintError{}, jsonpointer.TokenError{},
 		jsonpointer.Parser{}, jsonpointer.ParserOptions{}} {
 		if reflect.TypeOf(value).Implements(errorType) {
 			t.Errorf("a %T as a value is an error: only its pointer is", value)
 		}
 	}
-	for _, value := range []any{&jsonpointer.ParseError{}, &jsonpointer.ConstraintError{}, &jsonpointer.TokenError{}} {
+	for _, value := range []any{&jsonpointer.SyntaxError{}, &jsonpointer.ConstraintError{}, &jsonpointer.TokenError{}} {
 		if !reflect.TypeOf(value).Implements(errorType) {
 			t.Errorf("a %T is no error", value)
 		}
@@ -251,10 +251,10 @@ func TestTheKindOfEachName(t *testing.T) {
 		typ    reflect.Type
 		fields []field
 	}{
-		{reflect.TypeFor[jsonpointer.ParseError](), []field{
+		{reflect.TypeFor[jsonpointer.SyntaxError](), []field{
 			{"Reason", reflect.TypeFor[jsonpointer.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[jsonpointer.ConstraintError](), []field{
-			{"Constraint", reflect.TypeFor[jsonpointer.Constraint]()}}},
+			{"Constraint", reflect.TypeFor[jsonpointer.Constraint]()}, {"Bound", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[jsonpointer.TokenError](), []field{
 			{"Reason", reflect.TypeFor[jsonpointer.Reason]()}, {"Token", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[jsonpointer.ParserOptions](), []field{
@@ -297,7 +297,7 @@ func TestTheKindOfEachName(t *testing.T) {
 		methods []string
 	}{
 		{reflect.TypeFor[jsonpointer.Parser](), []string{"Parse", "Valid"}},
-		{reflect.TypeFor[*jsonpointer.ParseError](), []string{"Error"}},
+		{reflect.TypeFor[*jsonpointer.SyntaxError](), []string{"Error"}},
 		{reflect.TypeFor[*jsonpointer.ConstraintError](), []string{"Error"}},
 		{reflect.TypeFor[*jsonpointer.TokenError](), []string{"Error"}},
 	} {
@@ -315,15 +315,15 @@ func TestTheKindOfEachName(t *testing.T) {
 		err  func() error
 		want reflect.Type
 	}{
-		"Parse of a fault":      {func() error { _, err := jsonpointer.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.ParseError]()},
+		"Parse of a fault":      {func() error { _, err := jsonpointer.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
 		"Parse of a length":     {func() error { _, err := jsonpointer.Parse(strings.Repeat("/", 1025)); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
-		"ParseFragment":         {func() error { _, err := jsonpointer.ParseFragment("#"); return err }, reflect.TypeFor[*jsonpointer.ParseError]()},
+		"ParseFragment":         {func() error { _, err := jsonpointer.ParseFragment("#"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
 		"Parser.Parse a length": {func() error { _, err := parser.Parse("/ab"); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
-		"Parser.Parse a fault":  {func() error { _, err := parser.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.ParseError]()},
+		"Parser.Parse a fault":  {func() error { _, err := parser.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
 		"FromTokens":            {func() error { _, err := jsonpointer.FromTokens("\xff"); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
 		"Child, the token":      {func() error { _, err := jsonpointer.Child("", "\xff"); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
-		"Child, the pointer":    {func() error { _, err := jsonpointer.Child("a", ""); return err }, reflect.TypeFor[*jsonpointer.ParseError]()},
-		"Fragment":              {func() error { _, err := jsonpointer.Fragment("a"); return err }, reflect.TypeFor[*jsonpointer.ParseError]()},
+		"Child, the pointer":    {func() error { _, err := jsonpointer.Child("a", ""); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"Fragment":              {func() error { _, err := jsonpointer.Fragment("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
 		"a pointer that reads":  {func() error { _, err := parser.Parse("/"); return err }, nil},
 	} {
 		if err := tc.err(); reflect.TypeOf(err) != tc.want {
@@ -332,7 +332,7 @@ func TestTheKindOfEachName(t *testing.T) {
 	}
 	// A parser is made by a function, and its error is no error of a text.
 	if _, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(-1)}); err == nil ||
-		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.ParseError]() ||
+		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.SyntaxError]() ||
 		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.ConstraintError]() ||
 		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.TokenError]() {
 		t.Errorf("NewParser answers a %T for options of no parser", err)

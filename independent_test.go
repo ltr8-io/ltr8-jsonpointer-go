@@ -264,7 +264,7 @@ func compare(text string) error {
 				continue
 			}
 			if reason != "" {
-				refusal, ok := err.(*jsonpointer.ParseError)
+				refusal, ok := err.(*jsonpointer.SyntaxError)
 				if !ok || string(refusal.Reason) != reason || refusal.Index != index || got != "" {
 					return fmt.Errorf("fragment %v, %s: %v, %q, want %s at %d", fragment, by, err, got, reason, index)
 				}
@@ -319,7 +319,7 @@ func compareForm(pointer jsontext.Pointer, reason string, index int) error {
 		return nil
 	}
 	for _, err := range []error{childErr, fragmentErr} {
-		refusal, ok := err.(*jsonpointer.ParseError)
+		refusal, ok := err.(*jsonpointer.SyntaxError)
 		if !ok || string(refusal.Reason) != reason || refusal.Index != index {
 			return fmt.Errorf("Child or Fragment of %q: %v, want %s at %d", pointer, err, reason, index)
 		}
@@ -592,7 +592,7 @@ func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 				t.Fatalf("%q %s: %v, want MaxLength", text, describe(min, max), err)
 			}
 		case reason != "":
-			if refusal, ok := err.(*jsonpointer.ParseError); !ok || string(refusal.Reason) != reason || refusal.Index != index {
+			if refusal, ok := err.(*jsonpointer.SyntaxError); !ok || string(refusal.Reason) != reason || refusal.Index != index {
 				t.Fatalf("%q %s: %v, want %s at %d", text, describe(min, max), err, reason, index)
 			}
 		default:

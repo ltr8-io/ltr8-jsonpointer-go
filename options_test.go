@@ -63,8 +63,8 @@ func TestOptions(t *testing.T) {
 				t.Error("the Parser beside the error is not the zero one")
 			}
 			if tc.want != "" {
-				if _, ok := err.(*jsonpointer.ParseError); ok {
-					t.Error("the refusal of options is a ParseError")
+				if _, ok := err.(*jsonpointer.SyntaxError); ok {
+					t.Error("the refusal of options is a SyntaxError")
 				}
 				if _, ok := err.(*jsonpointer.ConstraintError); ok {
 					t.Error("the refusal of options is a ConstraintError")
@@ -129,7 +129,7 @@ func constraintOf(err error) string {
 		return ""
 	case *jsonpointer.ConstraintError:
 		return string(refusal.Constraint)
-	case *jsonpointer.ParseError:
+	case *jsonpointer.SyntaxError:
 		return "[" + string(refusal.Reason) + "]"
 	}
 	return err.Error()

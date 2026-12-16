@@ -105,7 +105,7 @@ func newParser(reads, defaultMax, upperBound int, options ParserOptions) (Parser
 // Parse reads text as [Parse] does for a pointer and as [ParseFragment] does for a fragment, under
 // the options. A text whose length breaks one is refused first, from its length and before any
 // byte is read, with a [*ConstraintError]; a text that is no pointer is refused with a
-// [*ParseError]. The pointer beside either is the empty one. The zero Parser panics.
+// [*SyntaxError]. The pointer beside either is the empty one. The zero Parser panics.
 func (p Parser) Parse(text string) (jsontext.Pointer, error) {
 	return p.read(text)
 }
@@ -121,9 +121,9 @@ func (p Parser) read(text string) (jsontext.Pointer, error) {
 	constraint, reason, index := p.judge(text, true)
 	switch {
 	case constraint != "":
-		return "", &ConstraintError{Constraint: constraint, limit: index, stated: true}
+		return "", &ConstraintError{Constraint: constraint, Bound: index}
 	case reason != "":
-		return "", &ParseError{Reason: reason, Index: index}
+		return "", &SyntaxError{Reason: reason, Index: index}
 	}
 	if p.reads == ofFragments {
 		return jsontext.Pointer(decodeFragment(text)), nil
@@ -165,7 +165,7 @@ var (
 // no UTF-8 is refused, and so is one past 1,024 code points, which [NewParser] raises to 8,192.
 //
 // The pointer is the text itself, as the string that it is, so one made from part of a larger text
-// keeps the larger text in memory. [strings.Clone] frees it. A refusal is a [*ParseError] or a
+// keeps the larger text in memory. [strings.Clone] frees it. A refusal is a [*SyntaxError] or a
 // [*ConstraintError], and the pointer beside it is the empty one, which is the pointer of no token.
 func Parse(text string) (jsontext.Pointer, error) {
 	return pointerParser.read(text)
