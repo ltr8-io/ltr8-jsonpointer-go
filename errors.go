@@ -74,7 +74,7 @@ type ConstraintError struct {
 	Constraint Constraint
 	// Bound is the MinLength or the MaxLength that the text was held to, in code points. It is a
 	// figure of the option and nothing of the text. A bound of 0 is a real one, and -1 says that
-	// the error states none: only an error that a caller builds does.
+	// the error states none. A caller that builds the error sets Bound, since Go's zero value is 0.
 	Bound int
 }
 
@@ -89,8 +89,8 @@ type ParserError interface {
 func (*SyntaxError) parserError()     {}
 func (*ConstraintError) parserError() {}
 
-// Error names the option that the text's length breaks, and the limit in code points where the
-// refusal is a parser's.
+// Error names the option that the text's length breaks, and its Bound in code points where that is
+// 0 or more.
 func (e *ConstraintError) Error() string {
 	switch e.Constraint {
 	case ConstraintMinLength:
