@@ -19,15 +19,15 @@ func TestMessages(t *testing.T) {
 		err  error
 		want string
 	}{
-		{&jsonpointer.ParseError{Reason: jsonpointer.ReasonCharacter, Index: 7}, "jsonpointer: a character that a fragment does not admit, at byte 7"},
-		{&jsonpointer.ParseError{Reason: jsonpointer.ReasonPercent, Index: 0}, "jsonpointer: a % that two hexadecimal digits do not follow, at byte 0"},
-		{&jsonpointer.ParseError{Reason: jsonpointer.ReasonEncoding, Index: 12}, "jsonpointer: the text is not well-formed UTF-8, at byte 12"},
-		{&jsonpointer.ParseError{Reason: jsonpointer.ReasonStart, Index: 0}, "jsonpointer: a pointer that is not empty does not begin with /, at byte 0"},
-		{&jsonpointer.ParseError{Reason: jsonpointer.ReasonEscape, Index: 3}, "jsonpointer: a ~ that 0 or 1 does not follow, at byte 3"},
-		{&jsonpointer.ParseError{Reason: "OTHER", Index: 5}, "jsonpointer: OTHER, at byte 5"},
-		{&jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMinLength}, "jsonpointer: the text is shorter than MinLength"},
-		{&jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMaxLength}, "jsonpointer: the text is longer than MaxLength"},
-		{&jsonpointer.ConstraintError{Constraint: "Other"}, "jsonpointer: the text breaks Other"},
+		{&jsonpointer.SyntaxError{Reason: jsonpointer.ReasonCharacter, Index: 7}, "jsonpointer: a character that a fragment does not admit, at byte 7"},
+		{&jsonpointer.SyntaxError{Reason: jsonpointer.ReasonPercent, Index: 0}, "jsonpointer: a % that two hexadecimal digits do not follow, at byte 0"},
+		{&jsonpointer.SyntaxError{Reason: jsonpointer.ReasonEncoding, Index: 12}, "jsonpointer: the text is not well-formed UTF-8, at byte 12"},
+		{&jsonpointer.SyntaxError{Reason: jsonpointer.ReasonStart, Index: 0}, "jsonpointer: a pointer that is not empty does not begin with /, at byte 0"},
+		{&jsonpointer.SyntaxError{Reason: jsonpointer.ReasonEscape, Index: 3}, "jsonpointer: a ~ that 0 or 1 does not follow, at byte 3"},
+		{&jsonpointer.SyntaxError{Reason: "OTHER", Index: 5}, "jsonpointer: OTHER, at byte 5"},
+		{&jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMinLength, Bound: -1}, "jsonpointer: the text is shorter than MinLength"},
+		{&jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMaxLength, Bound: -1}, "jsonpointer: the text is longer than MaxLength"},
+		{&jsonpointer.ConstraintError{Constraint: "Other", Bound: -1}, "jsonpointer: the text breaks Other"},
 		{&jsonpointer.TokenError{Reason: jsonpointer.ReasonEncoding, Token: 2}, "jsonpointer: token 2 is not well-formed UTF-8"},
 	} {
 		if got := tc.err.Error(); got != tc.want {
@@ -75,9 +75,8 @@ func TestErrorsHoldNoText(t *testing.T) {
 
 func second[T any](_ T, err error) error { return err }
 
-// A parser's refusal states its limit, and 0 is a limit like another: a MaxLength of 0 is stated as
-// 0. An error that a caller builds states none, whatever its fields, since the limit is private and
-// the caller cannot set it.
+// A parser's refusal states its bound, and 0 is a bound like another: a MaxLength of 0 is stated as
+// 0, and is the Bound. An error that a caller builds with a Bound of -1 states none.
 func TestAConstraintErrorStatesItsLimit(t *testing.T) {
 	zero, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(0)})
 	if err != nil {
@@ -95,7 +94,11 @@ func TestAConstraintErrorStatesItsLimit(t *testing.T) {
 	if got, want := fmt.Sprint(err), "jsonpointer: the text is shorter than MinLength, 4 code points"; got != want {
 		t.Errorf("message %q, want %q", got, want)
 	}
-	built := &jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMaxLength}
+	var held *jsonpointer.ConstraintError
+	if !errors.As(second(four.Parse("/")), &held) || held.Bound != 4 {
+		t.Errorf("Bound is %v", held)
+	}
+	built := &jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMaxLength, Bound: -1}
 	if got, want := built.Error(), "jsonpointer: the text is longer than MaxLength"; got != want {
 		t.Errorf("message %q, want %q", got, want)
 	}
@@ -104,7 +107,7 @@ func TestAConstraintErrorStatesItsLimit(t *testing.T) {
 // No error holds a string, a slice, a pointer or anything that could hold the text: each is a name
 // of a reason or a constraint, and numbers.
 func TestNoErrorHoldsTheText(t *testing.T) {
-	for _, value := range []any{jsonpointer.ParseError{}, jsonpointer.ConstraintError{}, jsonpointer.TokenError{}} {
+	for _, value := range []any{jsonpointer.SyntaxError{}, jsonpointer.ConstraintError{}, jsonpointer.TokenError{}} {
 		typ := reflect.TypeOf(value)
 		for i := range typ.NumField() {
 			field := typ.Field(i)
@@ -117,29 +120,29 @@ func TestNoErrorHoldsTheText(t *testing.T) {
 	}
 }
 
-// A refusal is the *ParseError, the *ConstraintError or the *TokenError itself and never wrapped in
-// another, which errors.As finds as well.
+// A refusal is the *SyntaxError, the *ConstraintError or the *TokenError itself and never wrapped
+// in another, which errors.As finds as well.
 func TestErrorsAreFoundByType(t *testing.T) {
 	_, err := jsonpointer.Parse("a")
-	if refusal, ok := err.(*jsonpointer.ParseError); !ok || refusal.Reason != jsonpointer.ReasonStart {
+	if refusal, ok := err.(*jsonpointer.SyntaxError); !ok || refusal.Reason != jsonpointer.ReasonStart {
 		t.Errorf("Parse answers a %T", err)
 	}
-	if refusal, ok := errors.AsType[*jsonpointer.ParseError](fmt.Errorf("wrapped: %w", err)); !ok || refusal.Index != 0 {
+	if refusal, ok := errors.AsType[*jsonpointer.SyntaxError](fmt.Errorf("wrapped: %w", err)); !ok || refusal.Index != 0 {
 		t.Errorf("errors.As does not find the refusal: %v", refusal)
 	}
 	_, err = jsonpointer.Parse(strings.Repeat("/", 1025))
 	if _, ok := err.(*jsonpointer.ConstraintError); !ok {
 		t.Errorf("Parse answers a %T", err)
 	}
-	if _, ok := errors.AsType[*jsonpointer.ParseError](err); ok {
-		t.Error("a ConstraintError is a ParseError")
+	if _, ok := errors.AsType[*jsonpointer.SyntaxError](err); ok {
+		t.Error("a ConstraintError is a SyntaxError")
 	}
 	_, err = jsonpointer.FromTokens("\xff")
 	if _, ok := err.(*jsonpointer.TokenError); !ok {
 		t.Errorf("FromTokens answers a %T", err)
 	}
-	if _, ok := errors.AsType[*jsonpointer.ParseError](err); ok {
-		t.Error("a TokenError is a ParseError")
+	if _, ok := errors.AsType[*jsonpointer.SyntaxError](err); ok {
+		t.Error("a TokenError is a SyntaxError")
 	}
 }
 
@@ -165,5 +168,22 @@ func TestTheNamesAreTheSuites(t *testing.T) {
 	}
 	if jsonpointer.ConstraintMinLength != "MinLength" || jsonpointer.ConstraintMaxLength != "MaxLength" {
 		t.Error("a constraint is named as the field of the options is")
+	}
+}
+
+// A ParserError is a *SyntaxError or a *ConstraintError, and errors.As finds either by it.
+func TestParserError(t *testing.T) {
+	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(3)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]any{"/abcd": &jsonpointer.ConstraintError{}, "a": &jsonpointer.SyntaxError{}} {
+		var pe jsonpointer.ParserError
+		if !errors.As(second(parser.Parse(text)), &pe) {
+			t.Fatalf("%q is no ParserError", text)
+		}
+		if fmt.Sprintf("%T", pe) != fmt.Sprintf("%T", want) {
+			t.Errorf("%q: a %T", text, pe)
+		}
 	}
 }

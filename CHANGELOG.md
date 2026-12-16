@@ -5,6 +5,12 @@ every port; its patch is this port's own.
 
 ## Unreleased
 
+- Changed: `*ParseError` is `*SyntaxError`. `ParserError` is an interface that `*SyntaxError` and
+  `*ConstraintError` alone implement, the target of `errors.As` for either; a later version may add
+  a kind, so a switch over it has a default. `*ConstraintError` holds the figure its text was held
+  to as `Bound`, in code points, which only its message stated. The conformance suite is pinned to
+  the hub's `main` of 2026-12-16, which lists no limit of this library. (`Refs
+  ltr8-io/ltr8-jsonpointer#42`)
 - Changed: a length limit counts code points, and not octets, with the figures as they were: 1,024
   for a pointer and 8,192 for a fragment, raised to 8,192 and 65,536 at most. A character counts
   one whatever its octets, and each maximal subpart of ill-formed UTF-8 counts one. A text of

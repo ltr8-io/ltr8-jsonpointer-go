@@ -33,13 +33,13 @@ func FromTokens(tokens ...string) (jsontext.Pointer, error) {
 
 // Child makes the pointer with one more token, as [FromTokens] does. The pointer given is judged
 // by its form first, as [Parse] judges a text, but for its length, and refused with the same
-// [*ParseError] where it is none: a [jsontext.Pointer] is a string that a conversion makes of any
+// [*SyntaxError] where it is none: a [jsontext.Pointer] is a string that a conversion makes of any
 // text. A token that is no UTF-8 is refused with a [*TokenError] whose Token is -1. The length is
 // not limited; on a 32-bit platform a text whose written form is over 2 GiB panics or runs out of
 // memory. The pointer beside an error is the empty one.
 func Child(pointer jsontext.Pointer, token string) (jsontext.Pointer, error) {
 	if reason, index := scanPointer(string(pointer), true); reason != "" {
-		return "", &ParseError{Reason: reason, Index: index}
+		return "", &SyntaxError{Reason: reason, Index: index}
 	}
 	if !utf8.ValidString(token) {
 		return "", &TokenError{Reason: ReasonEncoding, Token: -1}
@@ -80,13 +80,13 @@ const upperHex = "0123456789ABCDEF"
 // The text is the pointer's, in UTF-8, each octet that RFC 3986 section 3.5 admits as itself and
 // every other as "%" and two upper-case hexadecimal digits, the spelling of fewest encodings. So
 // "%" is "%25" and U+00E9 is "%C3%A9". The pointer given is judged by its form first, as [Child]
-// judges it, and refused with the same [*ParseError] where it is none. The length is not limited;
+// judges it, and refused with the same [*SyntaxError] where it is none. The length is not limited;
 // on a 32-bit platform a text whose written form is over 2 GiB panics or runs out of memory. A
 // pointer that has nothing to encode is its own fragment, the string itself.
 func Fragment(pointer jsontext.Pointer) (string, error) {
 	text := string(pointer)
 	if reason, index := scanPointer(text, true); reason != "" {
-		return "", &ParseError{Reason: reason, Index: index}
+		return "", &SyntaxError{Reason: reason, Index: index}
 	}
 	encoded := 0
 	for i := 0; i < len(text); i++ {

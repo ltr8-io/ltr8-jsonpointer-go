@@ -118,6 +118,8 @@ Go, Release.
   beyond ASCII in a Go source is an escape too.
 - Prose wraps at 100 columns, tables and URLs apart. `gofmt` wraps no line, so the length of a
   comment is held by `TestLinesAreWithin100Columns`.
+- A refusal of a read is a `ParserError`, which only the two error types implement, and a
+  `*ConstraintError` holds its bound (`TestParserError`, `TestAConstraintErrorStatesItsLimit`).
 - The least is public (`TestThePublicSurface`): a function can be added after 1.0.0 and not
   removed.
 
@@ -193,7 +195,7 @@ Each is easy to break silently; the test that holds it is named.
 - **The writers have no limit** (`TestTheWritersHaveNoLimit`).
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,
   `TestErrorsHoldNoText`). **No error holds the text** (`TestNoErrorHoldsTheText`). A refusal is
-  the `*ParseError`, the `*ConstraintError` or the `*TokenError` itself, never wrapped
+  the `*SyntaxError`, the `*ConstraintError` or the `*TokenError` itself, never wrapped
   (`TestErrorsAreFoundByType`).
 - **The reasons and the constraints are named as the suite names them**
   (`TestTheNamesAreTheSuites`).

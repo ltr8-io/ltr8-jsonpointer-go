@@ -219,6 +219,7 @@ func countsFault(res *result) (problems []string) {
 // the other is found.
 func checkAgainstReadme(t *testing.T, readme string) {
 	t.Helper()
+	assertNoLimits(t, readme)
 	families := map[string]int{}
 	for _, m := range regexp.MustCompile("(?m)^\\| \\[`([^`]+)`\\]\\([^)]+\\) \\| ([0-9,]+) \\|").
 		FindAllStringSubmatch(readme, -1) {
@@ -368,8 +369,8 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 		if err == nil {
 			return false, negative, errors.New("the options make a parser, and the case refuses them")
 		}
-		if _, ok := err.(*jsonpointer.ParseError); ok {
-			return false, negative, fmt.Errorf("the refusal of options is a ParseError: %w", err)
+		if _, ok := err.(*jsonpointer.SyntaxError); ok {
+			return false, negative, fmt.Errorf("the refusal of options is a SyntaxError: %w", err)
 		}
 		if _, ok := err.(*jsonpointer.ConstraintError); ok {
 			return false, negative, fmt.Errorf("the refusal of options is a ConstraintError: %w", err)
@@ -414,9 +415,9 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 func judge(c suiteCase, r reader, got jsontext.Pointer, err error) error {
 	switch {
 	case c.reason != "":
-		refusal, ok := err.(*jsonpointer.ParseError)
+		refusal, ok := err.(*jsonpointer.SyntaxError)
 		if !ok {
-			return fmt.Errorf("got %T %v, want a *ParseError for %s", err, err, c.reason)
+			return fmt.Errorf("got %T %v, want a *SyntaxError for %s", err, err, c.reason)
 		}
 		if string(refusal.Reason) != c.reason || refusal.Index != c.index {
 			return fmt.Errorf("refused for %s at %d, want %s at %d", refusal.Reason, refusal.Index, c.reason, c.index)

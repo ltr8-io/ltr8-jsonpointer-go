@@ -77,7 +77,7 @@ func TestChild(t *testing.T) {
 		t.Errorf("%q, %v", pointer, err)
 	}
 	_, err := jsonpointer.Child("a", "\xff")
-	if refusal, ok := err.(*jsonpointer.ParseError); !ok || refusal.Reason != jsonpointer.ReasonStart {
+	if refusal, ok := err.(*jsonpointer.SyntaxError); !ok || refusal.Reason != jsonpointer.ReasonStart {
 		t.Errorf("a pointer that is none, and a token that is none: %v", err)
 	}
 	long := strings.Repeat("/abcdefgh", 2000) // 18,000 octets.
@@ -112,7 +112,7 @@ func TestAValueThatIsNoPointer(t *testing.T) {
 			"Parse":      second(jsonpointer.Parse(string(value))),
 			"ParseChild": second(jsonpointer.Child(value, "\xff")), // The pointer is judged before the token.
 		} {
-			refusal, ok := answer.(*jsonpointer.ParseError)
+			refusal, ok := answer.(*jsonpointer.SyntaxError)
 			if !ok || string(refusal.Reason) != reason || refusal.Index != index {
 				t.Errorf("%s of %q: %v, want %s at %d", name, value, answer, reason, index)
 			}

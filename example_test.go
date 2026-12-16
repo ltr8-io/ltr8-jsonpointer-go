@@ -28,7 +28,7 @@ func Example() {
 
 func ExampleParse() {
 	_, err := jsonpointer.Parse("/a~2")
-	if refusal, ok := errors.AsType[*jsonpointer.ParseError](err); ok {
+	if refusal, ok := errors.AsType[*jsonpointer.SyntaxError](err); ok {
 		fmt.Println(refusal.Reason, refusal.Index)
 	}
 	_, err = jsonpointer.Parse("/" + strings.Repeat("a", 1024))

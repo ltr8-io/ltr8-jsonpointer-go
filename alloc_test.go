@@ -190,7 +190,7 @@ func TestTheBytesThatAReadMakes(t *testing.T) {
 	}
 	// The errors are the size of their fields, which an int of 32 bits makes smaller, and the
 	// allocator rounds up to 8 bytes at least.
-	parseError := float64(reflect.TypeFor[jsonpointer.ParseError]().Size())
+	parseError := float64(reflect.TypeFor[jsonpointer.SyntaxError]().Size())
 	constraintError := float64(reflect.TypeFor[jsonpointer.ConstraintError]().Size())
 	for _, tc := range []struct {
 		name        string

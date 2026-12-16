@@ -62,7 +62,7 @@ func FuzzRead(f *testing.F) {
 				t.Fatalf("%q %s: %v", text, describe(minP, maxP), err)
 			}
 		case reason != "":
-			if refusal, ok := err.(*jsonpointer.ParseError); !ok || string(refusal.Reason) != reason || refusal.Index != index {
+			if refusal, ok := err.(*jsonpointer.SyntaxError); !ok || string(refusal.Reason) != reason || refusal.Index != index {
 				t.Fatalf("%q %s: %v, want %s at %d", text, describe(minP, maxP), err, reason, index)
 			}
 		case err != nil:

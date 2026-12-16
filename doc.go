@@ -3,7 +3,7 @@
 //
 // A pointer is the standard library's [jsontext.Pointer], which is a string. The package defines
 // no type for one. [Parse] and [ParseFragment] make one from a text, strictly, and refuse what is
-// no pointer with a [*ParseError], which says why and where. [FromTokens] and [Child] make one
+// no pointer with a [*SyntaxError], which says why and where. [FromTokens] and [Child] make one
 // from reference tokens, and [Fragment] writes one as a fragment. What [jsontext.Pointer] does
 // rightly stays its own: its Tokens, LastToken, Parent and Contains answer for every pointer this
 // package makes, and == is equality.
@@ -20,7 +20,7 @@
 //
 // A conversion makes a [jsontext.Pointer] of any string, so a value may be no pointer. [Child] and
 // [Fragment] judge their pointer by its form first, and refuse one that is none with the same
-// [*ParseError] that [Parse] gives its text. The methods of [jsontext.Pointer] refuse nothing: its
+// [*SyntaxError] that [Parse] gives its text. The methods of [jsontext.Pointer] refuse nothing: its
 // Tokens of "abc" is the one token "abc". A value from a conversion or from encoding/json is
 // judged by [Valid] or [Parse] of its string before they are asked.
 //

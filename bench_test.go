@@ -105,7 +105,7 @@ func BenchmarkRefused(b *testing.B) {
 		// The refusal is the one that the row names, so that no row times another.
 		_, err := tc.parser.Parse(tc.text)
 		switch refusal := err.(type) {
-		case *jsonpointer.ParseError:
+		case *jsonpointer.SyntaxError:
 			if refusal.Reason != tc.reason || refusal.Index != tc.index {
 				b.Fatalf("%s: %v, want %s at %d", tc.name, err, tc.reason, tc.index)
 			}
