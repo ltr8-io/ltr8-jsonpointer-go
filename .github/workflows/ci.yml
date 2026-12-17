@@ -27,9 +27,6 @@ jobs:
     env:
       # The Go that is tested is the one installed, and never one that Go fetches for itself.
       GOTOOLCHAIN: local
-      # ltr8-unicode-units is read from GitHub by ltr8.io's go-import tag. Neither the module proxy
-      # nor the checksum database is asked of an ltr8 module: it keeps a module for good.
-      GOPRIVATE: github.com/ltr8-io/*,ltr8.io/*
     steps:
       - uses: actions/checkout@v7
 
