@@ -15,7 +15,9 @@ It is the Go port of the ltr8-jsonpointer project, one library in several langua
 ltr8 libraries is published at https://ltr8.io, and this port's page is
 https://ltr8.io/jsonpointer/go/.
 
-Nothing is released yet.
+```
+go get ltr8.io/jsonpointer@v1.0.0
+```
 
 ## Use
 
@@ -259,15 +261,12 @@ fragment makes is a little more than the octets that it stands for.
 ## Requirements
 
 Go 1.27 or later, the first in which `encoding/json/jsontext` builds with no experiment set, and
-one dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) v1.0.0, which
-counts the length in code points. It is fetched from GitHub through `ltr8.io`'s `go-import` tag:
-set `GOPRIVATE=ltr8.io/*,github.com/ltr8-io/*` so that Go asks no proxy or checksum database
-for it.
+one dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) v1.0.1, which
+counts the length in code points.
 
 ## Building
 
 ```sh
-export GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*
 ./scripts/fetch-references.sh    # the conformance suite the tests read, from the hub
 test -z "$(gofmt -l .)"
 go mod tidy -diff
