@@ -262,14 +262,11 @@ fragment makes is a little more than the octets that it stands for.
 
 Go 1.27 or later, the first in which `encoding/json/jsontext` builds with no experiment set, and
 one dependency, [ltr8-unicode-units](https://github.com/ltr8-io/ltr8-unicode-units) v1.0.1, which
-counts the length in code points. It is fetched from GitHub through `ltr8.io`'s `go-import` tag:
-set `GOPRIVATE=ltr8.io/*,github.com/ltr8-io/*` so that Go asks no proxy or checksum database
-for it.
+counts the length in code points.
 
 ## Building
 
 ```sh
-export GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*
 ./scripts/fetch-references.sh    # the conformance suite the tests read, from the hub
 test -z "$(gofmt -l .)"
 go mod tidy -diff
