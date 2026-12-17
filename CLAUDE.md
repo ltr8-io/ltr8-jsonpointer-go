@@ -116,7 +116,7 @@ The standards' `docs/port-setup.md`, Go, Release, lists the rest.
 
 ## Conventions
 
-- Go 1.27.0 and one dependency, `ltr8.io/unicode-units` v1.0.0, for the tests too, with
+- Go 1.27.0 and one dependency, `ltr8.io/unicode-units` v1.0.1, for the tests too, with
   `GOPRIVATE=github.com/ltr8-io/*,ltr8.io/*` in every command and in CI: never ask a proxy of it.
   No `unsafe` but in `guard_test.go`, and no `reflect` outside the tests.
 - **A comment says why, never what.** Present tense, current contract: no dates, no "used to", no

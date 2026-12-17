@@ -182,8 +182,8 @@ func TestOneDependency(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(mod), "replace") || strings.Count(string(mod), "require") != 1 ||
-		!strings.Contains(string(mod), "\nrequire ltr8.io/unicode-units v1.0.0\n") {
-		t.Errorf("go.mod holds more than ltr8.io/unicode-units v1.0.0, or a replace:\n%s", mod)
+		!strings.Contains(string(mod), "\nrequire ltr8.io/unicode-units v1.0.1\n") {
+		t.Errorf("go.mod holds more than ltr8.io/unicode-units v1.0.1, or a replace:\n%s", mod)
 	}
 	if !strings.Contains(string(mod), "\ngo 1.27.0\n") {
 		t.Errorf("go.mod does not name the oldest Go that the library needs, 1.27.0:\n%s", mod)

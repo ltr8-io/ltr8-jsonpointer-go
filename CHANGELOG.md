@@ -3,7 +3,7 @@
 What each version of `ltr8.io/jsonpointer` changed. Its `MAJOR.MINOR` is the project's, the same in
 every port; its patch is this port's own.
 
-## Unreleased
+## 1.0.0 - 2026-12-17
 
 The first release. The package `jsonpointer` reads and writes the JSON Pointers of RFC 6901, as a
 pointer's text and as a URI fragment identifier without its `#`, strictly (`Refs
@@ -25,5 +25,5 @@ package adds what that type lacks.
   (`Refs ltr8-io/ltr8-jsonpointer#31`).
 - `IsArrayIndex`, `ArrayIndex`, to 2^53 - 1, and `IsAfterLast`, the questions RFC 6901 section 4
   asks of a token.
-- It requires Go 1.27 and ltr8-unicode-units v1.0.0, its one dependency, which counts the length and
+- It requires Go 1.27 and ltr8-unicode-units v1.0.1, its one dependency, which counts the length and
   judges UTF-8.
