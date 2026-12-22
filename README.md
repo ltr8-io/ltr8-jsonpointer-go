@@ -13,7 +13,7 @@ A pointer is the standard library's `jsontext.Pointer` of `encoding/json/jsontex
 It is the Go port of the ltr8-jsonpointer project, one library in several languages, whose hub is
 [ltr8-io/ltr8-jsonpointer](https://github.com/ltr8-io/ltr8-jsonpointer). The documentation of the
 ltr8 libraries is published at https://ltr8.io, and this port's page is
-https://ltr8.io/jsonpointer/go/.
+https://ltr8.io/jsonpointer/go.
 
 ```
 go get ltr8.io/jsonpointer@v1.0.0
