@@ -1,11 +1,53 @@
 package jsonpointer
 
 import (
+	"bytes"
 	"strings"
 	"unicode/utf8"
 
 	units "ltr8.io/unicode-units"
 )
+
+// A text is what a scan reads: a string, or the octets of a read of a []byte, which are judged
+// where they are and never copied to a string to be judged.
+type text interface{ string | []byte }
+
+func validUTF8[T text](t T) bool {
+	if s, ok := any(t).(string); ok {
+		return utf8.ValidString(s)
+	}
+	return utf8.Valid(any(t).([]byte))
+}
+
+func indexByte[T text](t T, c byte) int {
+	if s, ok := any(t).(string); ok {
+		return strings.IndexByte(s, c)
+	}
+	return bytes.IndexByte(any(t).([]byte), c)
+}
+
+func shorterThan[T text](t T, min int64) bool {
+	if s, ok := any(t).(string); ok {
+		return units.ShorterThanCodePoints(s, min)
+	}
+	return units.ShorterThanCodePointsBytes(any(t).([]byte), min)
+}
+
+func longerThan[T text](t T, max int64) bool {
+	if s, ok := any(t).(string); ok {
+		return units.LongerThanCodePoints(s, max)
+	}
+	return units.LongerThanCodePointsBytes(any(t).([]byte), max)
+}
+
+// codePoints counts a text as its length is judged, each maximal subpart of ill-formed UTF-8 one.
+// Only a refusal handed to a caller's refusal counts the whole text.
+func codePoints[T text](t T) int64 {
+	if s, ok := any(t).(string); ok {
+		return int64(units.CodePointsInString(s))
+	}
+	return int64(units.CodePoints(any(t).([]byte)))
+}
 
 // scanPointer judges the form of a pointer's text, which no length bounds. It answers the reason
 // and the index of the first fault of the lowest layer that has one, or no reason. Layers: the
@@ -14,11 +56,11 @@ import (
 //
 // The host judges the encoding, and ltr8-unicode-units finds the index of a fault, which only a
 // caller that wants the index asks for: a verdict makes no error.
-func scanPointer(text string, wantIndex bool) (Reason, int) {
-	if text == "" {
+func scanPointer[T text](text T, wantIndex bool) (Reason, int) {
+	if len(text) == 0 {
 		return "", 0
 	}
-	if !utf8.ValidString(text) {
+	if !validUTF8(text) {
 		if !wantIndex {
 			return ReasonEncoding, 0
 		}
@@ -27,7 +69,7 @@ func scanPointer(text string, wantIndex bool) (Reason, int) {
 	// The text is UTF-8, so no byte of a multi-byte character is a "~".
 	escape := -1
 	for i := 0; i < len(text); i++ {
-		at := strings.IndexByte(text[i:], '~')
+		at := indexByte(text[i:], '~')
 		if at < 0 {
 			break
 		}
@@ -49,8 +91,14 @@ func scanPointer(text string, wantIndex bool) (Reason, int) {
 // encodingFault is the index of the first sequence of the text that is no UTF-8, which the text is
 // known to hold. ltr8-unicode-units' refusal holds the reason, the index and the length of it and
 // nothing of the text, and none of it is kept.
-func encodingFault(text string) int {
-	refusal, ok := units.CheckString(text).(*units.SyntaxError)
+func encodingFault[T text](text T) int {
+	var err error
+	if s, ok := any(text).(string); ok {
+		err = units.CheckString(s)
+	} else {
+		err = units.Check(any(text).([]byte))
+	}
+	refusal, ok := err.(*units.SyntaxError)
 	if !ok {
 		panic("jsonpointer: a text that is no UTF-8 was found no refusal")
 	}
@@ -84,7 +132,7 @@ var hexValue = func() (table [256]byte) {
 
 // octetAt answers the octet that a fragment's text stands for at the byte i, and how many bytes
 // write it: 1, or 3 for a "%" and two digits. The text has passed scanGrammar.
-func octetAt(text string, i int) (octet byte, width int) {
+func octetAt[T text](text T, i int) (octet byte, width int) {
 	if text[i] == '%' {
 		return hexValue[text[i+1]]<<4 | hexValue[text[i+2]], 3
 	}
@@ -92,7 +140,7 @@ func octetAt(text string, i int) (octet byte, width int) {
 }
 
 // scanGrammar judges a fragment's characters: layer 1.
-func scanGrammar(text string) (Reason, int) {
+func scanGrammar[T text](text T) (Reason, int) {
 	for i := 0; i < len(text); i++ {
 		switch c := text[i]; {
 		case admitted[c]:
@@ -111,7 +159,7 @@ func scanGrammar(text string) (Reason, int) {
 // grammar, the encoding of the octets that the text stands for, and the pointer. An index is of the
 // text, so a fault in an octet is at the byte that writes it, the "%" where it is encoded. It
 // decodes nothing and allocates nothing.
-func scanFragment(text string) (Reason, int) {
+func scanFragment[T text](text T) (Reason, int) {
 	if reason, index := scanGrammar(text); reason != "" {
 		return reason, index
 	}
@@ -165,18 +213,47 @@ func scanFragment(text string) (Reason, int) {
 }
 
 // decodeFragment answers the pointer's text that a fragment stands for, which scanFragment has
-// passed. A text with no "%" stands for itself. Another makes the string once, of the size that it
-// needs.
-func decodeFragment(text string) string {
-	if strings.IndexByte(text, '%') < 0 {
-		return text
+// passed. A string with no "%" stands for itself. Another, and every []byte, makes the string
+// once, of the size that it needs.
+func decodeFragment[T text](text T) string {
+	percents := 0
+	for i := 0; i < len(text); i++ {
+		if text[i] == '%' {
+			percents++
+		}
+	}
+	if s, ok := any(text).(string); ok && percents == 0 {
+		return s
 	}
 	var out strings.Builder
-	out.Grow(len(text) - 2*strings.Count(text, "%"))
+	out.Grow(len(text) - 2*percents)
 	for i := 0; i < len(text); {
 		octet, width := octetAt(text, i)
 		out.WriteByte(octet)
 		i += width
+	}
+	return out.String()
+}
+
+// unescape answers a reference token of a pointer's text, decoded: "~0" is "~" and "~1" is "/".
+// The text has passed scanPointer. A string token with no "~" is itself, a slice of the text.
+func unescape(token string) string {
+	if strings.IndexByte(token, '~') < 0 {
+		return token
+	}
+	var out strings.Builder
+	out.Grow(len(token))
+	for i := 0; i < len(token); i++ {
+		if token[i] == '~' {
+			i++
+			if token[i] == '0' {
+				out.WriteByte('~')
+			} else {
+				out.WriteByte('/')
+			}
+			continue
+		}
+		out.WriteByte(token[i])
 	}
 	return out.String()
 }

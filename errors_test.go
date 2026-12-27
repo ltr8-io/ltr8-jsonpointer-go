@@ -28,7 +28,7 @@ func TestMessages(t *testing.T) {
 		{&jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMinLength, Bound: -1}, "jsonpointer: the text is shorter than MinLength"},
 		{&jsonpointer.ConstraintError{Constraint: jsonpointer.ConstraintMaxLength, Bound: -1}, "jsonpointer: the text is longer than MaxLength"},
 		{&jsonpointer.ConstraintError{Constraint: "Other", Bound: -1}, "jsonpointer: the text breaks Other"},
-		{&jsonpointer.TokenError{Reason: jsonpointer.ReasonEncoding, Token: 2}, "jsonpointer: token 2 is not well-formed UTF-8"},
+		{&jsonpointer.TokenError{Reason: jsonpointer.TokenReasonEncoding, Token: 2}, "jsonpointer: token 2 is not well-formed UTF-8"},
 	} {
 		if got := tc.err.Error(); got != tc.want {
 			t.Errorf("message %q, want %q", got, tc.want)
@@ -46,18 +46,30 @@ func TestErrorsHoldNoText(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"START", second(jsonpointer.Parse(secret + "/a")), "jsonpointer: a pointer that is not empty does not begin with /, at byte 0"},
-		{"ESCAPE", second(jsonpointer.Parse("/" + secret + "~" + secret)), "jsonpointer: a ~ that 0 or 1 does not follow, at byte 14"},
-		{"ENCODING", second(jsonpointer.Parse("/" + secret + "\xff" + secret)), "jsonpointer: the text is not well-formed UTF-8, at byte 14"},
-		{"CHARACTER", second(jsonpointer.ParseFragment("/" + secret)), "jsonpointer: a character that a fragment does not admit, at byte 2"},
-		{"PERCENT", second(jsonpointer.ParseFragment("/a%4")), "jsonpointer: a % that two hexadecimal digits do not follow, at byte 2"},
-		{"MaxLength", second(jsonpointer.Parse("/" + strings.Repeat(secret, 1000))), "jsonpointer: the text is longer than MaxLength, 1024 code points"},
+		{"START", second(jsonpointer.Standard.Parse(secret + "/a")), "jsonpointer: a pointer that is not empty does not begin with /, at byte 0"},
+		{"ESCAPE", second(jsonpointer.Standard.Parse("/" + secret + "~" + secret)), "jsonpointer: a ~ that 0 or 1 does not follow, at byte 14"},
+		{"ENCODING", second(jsonpointer.Standard.Parse("/" + secret + "\xff" + secret)), "jsonpointer: the text is not well-formed UTF-8, at byte 14"},
+		{"CHARACTER", second(jsonpointer.StandardFragment.Parse("/" + secret)), "jsonpointer: a character that a fragment does not admit, at byte 2"},
+		{"PERCENT", second(jsonpointer.StandardFragment.Parse("/a%4")), "jsonpointer: a % that two hexadecimal digits do not follow, at byte 2"},
+		{"MaxLength", second(jsonpointer.Standard.Parse("/" + strings.Repeat(secret, 1000))), "jsonpointer: the text is longer than MaxLength, 1024 code points"},
 		{"MinLength", second(minimum(t, "/"+secret)), "jsonpointer: the text is shorter than MinLength, " + strconv.Itoa(len("/"+secret)+1) + " code points"},
 		{"a token", second(jsonpointer.FromTokens(secret, "\xff"+secret)), "jsonpointer: token 1 is not well-formed UTF-8"},
 		{"a token of Child", second(jsonpointer.Child("/"+secret, "\xff"+secret)), "jsonpointer: the token is not well-formed UTF-8"},
 		{"a pointer of Child", second(jsonpointer.Child(jsontext.Pointer(secret), "a")), "jsonpointer: a pointer that is not empty does not begin with /, at byte 0"},
 		{"a pointer of Fragment", func() error { _, err := jsonpointer.Fragment("/" + secret + "~"); return err }(),
 			"jsonpointer: a ~ that 0 or 1 does not follow, at byte 14"},
+		// The fragment written encodes the nine octets of the secret beyond ASCII, two bytes more
+		// each, so its "~" is at 32.
+		{"a pointer of a fragment's Append", second(jsonpointer.StandardFragment.Append(nil, jsontext.Pointer("/"+secret+"~"))),
+			"jsonpointer: a ~ that 0 or 1 does not follow, at byte 32"},
+		{"a pointer of Append", second(jsonpointer.Standard.Append(nil, jsontext.Pointer("/"+secret+"~"))),
+			"jsonpointer: a ~ that 0 or 1 does not follow, at byte 14"},
+		{"a text of AppendString", second(jsonpointer.Standard.AppendString(nil, "/"+secret+"~")),
+			"jsonpointer: a ~ that 0 or 1 does not follow, at byte 14"},
+		{"a token of AppendTokens", second(jsonpointer.StandardFragment.AppendTokens(nil, []string{secret, "\xff" + secret})),
+			"jsonpointer: token 1 is not well-formed UTF-8"},
+		{"a length of Append", second(jsonpointer.Standard.Append(nil, jsontext.Pointer("/"+strings.Repeat(secret, 1000)))),
+			"jsonpointer: the text is longer than MaxLength, 1024 code points"},
 	} {
 		if tc.err == nil || tc.err.Error() != tc.want {
 			t.Errorf("%s: %v, want %q", tc.name, tc.err, tc.want)
@@ -78,7 +90,7 @@ func second[T any](_ T, err error) error { return err }
 // A parser's refusal states its bound, and 0 is a bound like another: a MaxLength of 0 is stated as
 // 0, and is the Bound. An error that a caller builds with a Bound of -1 states none.
 func TestAConstraintErrorStatesItsLimit(t *testing.T) {
-	zero, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(0)})
+	zero, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(0))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +98,7 @@ func TestAConstraintErrorStatesItsLimit(t *testing.T) {
 	if got, want := fmt.Sprint(err), "jsonpointer: the text is longer than MaxLength, 0 code points"; got != want {
 		t.Errorf("message %q, want %q", got, want)
 	}
-	four, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(4)})
+	four, err := jsonpointer.NewFormat(jsonpointer.Options{MinLength: new(int64(4))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +124,9 @@ func TestNoErrorHoldsTheText(t *testing.T) {
 		for i := range typ.NumField() {
 			field := typ.Field(i)
 			switch field.Type {
-			case reflect.TypeFor[jsonpointer.Reason](), reflect.TypeFor[jsonpointer.Constraint](), reflect.TypeFor[int](), reflect.TypeFor[bool]():
+			case reflect.TypeFor[jsonpointer.Reason](), reflect.TypeFor[jsonpointer.Constraint](),
+				reflect.TypeFor[jsonpointer.TokenReason](), reflect.TypeFor[int](), reflect.TypeFor[int64](),
+				reflect.TypeFor[bool]():
 			default:
 				t.Errorf("%v holds a %v, %s", typ, field.Type, field.Name)
 			}
@@ -123,14 +137,14 @@ func TestNoErrorHoldsTheText(t *testing.T) {
 // A refusal is the *SyntaxError, the *ConstraintError or the *TokenError itself and never wrapped
 // in another, which errors.As finds as well.
 func TestErrorsAreFoundByType(t *testing.T) {
-	_, err := jsonpointer.Parse("a")
+	_, err := jsonpointer.Standard.Parse("a")
 	if refusal, ok := err.(*jsonpointer.SyntaxError); !ok || refusal.Reason != jsonpointer.ReasonStart {
 		t.Errorf("Parse answers a %T", err)
 	}
 	if refusal, ok := errors.AsType[*jsonpointer.SyntaxError](fmt.Errorf("wrapped: %w", err)); !ok || refusal.Index != 0 {
 		t.Errorf("errors.As does not find the refusal: %v", refusal)
 	}
-	_, err = jsonpointer.Parse(strings.Repeat("/", 1025))
+	_, err = jsonpointer.Standard.Parse(strings.Repeat("/", 1025))
 	if _, ok := err.(*jsonpointer.ConstraintError); !ok {
 		t.Errorf("Parse answers a %T", err)
 	}
@@ -148,7 +162,7 @@ func TestErrorsAreFoundByType(t *testing.T) {
 
 func minimum(t *testing.T, text string) (string, error) {
 	t.Helper()
-	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(len(text) + 1)})
+	parser, err := jsonpointer.NewFormat(jsonpointer.Options{MinLength: new(int64(len(text) + 1))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +187,7 @@ func TestTheNamesAreTheSuites(t *testing.T) {
 
 // A ParserError is a *SyntaxError or a *ConstraintError, and errors.As finds either by it.
 func TestParserError(t *testing.T) {
-	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(3)})
+	parser, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(3))})
 	if err != nil {
 		t.Fatal(err)
 	}

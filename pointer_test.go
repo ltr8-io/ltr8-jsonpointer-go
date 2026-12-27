@@ -2,6 +2,7 @@ package jsonpointer_test
 
 import (
 	"encoding/json/jsontext"
+	"errors"
 	"fmt"
 	"math/big"
 	"math/rand/v2"
@@ -31,12 +32,12 @@ func TestTokensThatAreNoUTF8(t *testing.T) {
 			pointer, err := jsonpointer.FromTokens(list...)
 			refusal, ok := err.(*jsonpointer.TokenError)
 			want := slices.Index(list, token)
-			if !ok || refusal.Reason != jsonpointer.ReasonEncoding || refusal.Token != want || pointer != "" {
+			if !ok || refusal.Reason != jsonpointer.TokenReasonEncoding || refusal.Token != want || pointer != "" {
 				t.Errorf("FromTokens %q: %q, %v, want a *TokenError at %d", list, pointer, err, want)
 			}
 		}
 		pointer, err := jsonpointer.Child("/a", token)
-		if refusal, ok := err.(*jsonpointer.TokenError); !ok || refusal.Reason != jsonpointer.ReasonEncoding || refusal.Token != -1 || pointer != "" {
+		if refusal, ok := err.(*jsonpointer.TokenError); !ok || refusal.Reason != jsonpointer.TokenReasonEncoding || refusal.Token != -1 || pointer != "" {
 			t.Errorf("Child %q: %q, %v", token, pointer, err)
 		}
 		// What AppendToken of the host does with it, and the library does not.
@@ -81,7 +82,7 @@ func TestChild(t *testing.T) {
 		t.Errorf("a pointer that is none, and a token that is none: %v", err)
 	}
 	long := strings.Repeat("/abcdefgh", 2000) // 18,000 octets.
-	if _, err := jsonpointer.Parse(long); err == nil {
+	if _, err := jsonpointer.Standard.Parse(long); err == nil {
 		t.Fatal("the pointer is long enough to be refused by a read")
 	}
 	child, err := jsonpointer.Child(jsontext.Pointer(long), "x")
@@ -107,17 +108,24 @@ func TestAValueThatIsNoPointer(t *testing.T) {
 			t.Fatalf("%q is a pointer", value)
 		}
 		for name, answer := range map[string]error{
-			"Child":      second(jsonpointer.Child(value, "x")),
-			"Fragment":   second(jsonpointer.Fragment(value)),
-			"Parse":      second(jsonpointer.Parse(string(value))),
-			"ParseChild": second(jsonpointer.Child(value, "\xff")), // The pointer is judged before the token.
+			"Child":                second(jsonpointer.Child(value, "x")),
+			"Fragment":             second(jsonpointer.Fragment(value)),
+			"Parse":                second(jsonpointer.Standard.Parse(string(value))),
+			"Append":               second(jsonpointer.Standard.Append(nil, value)),
+			"Append of a fragment": second(jsonpointer.StandardFragment.Append(nil, value)),
+			"ParseChild":           second(jsonpointer.Child(value, "\xff")), // The pointer is judged before the token.
 		} {
+			want := index
+			if name == "Append of a fragment" {
+				// The fault of the fragment that it would write.
+				want = len(secondWriteFragment(string(value)[:index]))
+			}
 			refusal, ok := answer.(*jsonpointer.SyntaxError)
-			if !ok || string(refusal.Reason) != reason || refusal.Index != index {
-				t.Errorf("%s of %q: %v, want %s at %d", name, value, answer, reason, index)
+			if !ok || string(refusal.Reason) != reason || refusal.Index != want {
+				t.Errorf("%s of %q: %v, want %s at %d", name, value, answer, reason, want)
 			}
 		}
-		if jsonpointer.Valid(string(value)) {
+		if jsonpointer.Standard.Valid(string(value)) {
 			t.Errorf("Valid of %q", value)
 		}
 		// The host's methods refuse nothing and answer something.
@@ -132,12 +140,12 @@ func TestAValueThatIsNoPointer(t *testing.T) {
 	if got := slices.Collect(jsontext.Pointer("/~2").Tokens()); !slices.Equal(got, []string{"~2"}) {
 		t.Errorf("Tokens of /~2: %q", got)
 	}
-	if got := jsontext.Pointer("abc").AppendToken("x"); got != "abc/x" || jsonpointer.Valid(string(got)) {
+	if got := jsontext.Pointer("abc").AppendToken("x"); got != "abc/x" || jsonpointer.Standard.Valid(string(got)) {
 		t.Errorf("AppendToken of abc: %q", got)
 	}
 	// The host's IsValid judges a pointer longer than the default valid, where Valid does not.
 	long := strings.Repeat("/a", 600)
-	if !jsontext.Pointer(long).IsValid() || jsonpointer.Valid(long) {
+	if !jsontext.Pointer(long).IsValid() || jsonpointer.Standard.Valid(long) {
 		t.Error("the host judges a pointer of 1,200 octets as the library does")
 	}
 }
@@ -146,13 +154,13 @@ func TestAValueThatIsNoPointer(t *testing.T) {
 // of it is as the library says.
 func TestThePointerOfNoToken(t *testing.T) {
 	var zero jsontext.Pointer
-	empty, err := jsonpointer.Parse("")
-	fragment, ferr := jsonpointer.ParseFragment("")
+	empty, err := jsonpointer.Standard.Parse("")
+	fragment, ferr := jsonpointer.StandardFragment.Parse("")
 	made, merr := jsonpointer.FromTokens()
 	if empty != zero || fragment != zero || made != zero || err != nil || ferr != nil || merr != nil {
 		t.Errorf("%q %q %q, %v %v %v", empty, fragment, made, err, ferr, merr)
 	}
-	if got := jsonpointer.Valid(""); !got || !jsonpointer.ValidFragment("") {
+	if got := jsonpointer.Standard.Valid(""); !got || !jsonpointer.StandardFragment.Valid("") {
 		t.Error("the empty text is a pointer")
 	}
 	if got := slices.Collect(zero.Tokens()); len(got) != 0 {
@@ -179,8 +187,8 @@ func TestEqualityAndWhatIsKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, _ := jsonpointer.Parse("/a/b~1c/~0")
-	fragment, _ := jsonpointer.ParseFragment("/a/b%7E1c/%7e0")
+	read, _ := jsonpointer.Standard.Parse("/a/b~1c/~0")
+	fragment, _ := jsonpointer.StandardFragment.Parse("/a/b%7E1c/%7e0")
 	child, _ := jsonpointer.Child("/a/b~1c", "~")
 	counts := map[jsontext.Pointer]int{made: 1}
 	counts[read]++
@@ -239,7 +247,7 @@ func TestTheFragmentWritten(t *testing.T) {
 	// A fragment of another spelling reads as the same pointer.
 	for spelled, want := range map[string][]string{"/%61": {"a"}, "/%7E0": {"~"}, "/%7e1": {"/"}, "/a%2fb": {"a", "b"},
 		"/a%2Fb": {"a", "b"}, "/%C3%A9": {"\u00e9"}, "/%c3%a9": {"\u00e9"}, "/~%30": {"~"}} {
-		pointer, err := jsonpointer.ParseFragment(spelled)
+		pointer, err := jsonpointer.StandardFragment.Parse(spelled)
 		if got := slices.Collect(pointer.Tokens()); err != nil || !slices.Equal(got, want) {
 			t.Errorf("%q: %q, %v, want %q", spelled, got, err, want)
 		}
@@ -328,14 +336,16 @@ func TestWhatTheHostTakes(t *testing.T) {
 }
 
 // The three writers have no limit: what a read of the text would refuse for its length, they write,
-// past 65,536 octets, the greatest that any option admits, and the answer is the second reading's.
-func TestTheWritersHaveNoLimit(t *testing.T) {
+// FromTokens and Child make a pointer of any length, which no read admits, and a format's write is
+// held to the format's lengths as its read is: the fragment of that pointer is refused by the
+// format of the greatest length a fragment may have, with the count of the fragment it would write.
+func TestTheValueFunctionsHaveNoLimitAndTheWritesHaveTheFormats(t *testing.T) {
 	tokens := []string{strings.Repeat("a~/", 30000), strings.Repeat("\u00e9", 40000)}
 	made, err := jsonpointer.FromTokens(tokens...)
 	if want := secondWritePointer(tokens); err != nil || string(made) != want || len(made) <= 65536*2 {
 		t.Fatalf("FromTokens: %d octets, %v, want %d", len(made), err, len(want))
 	}
-	if _, err := jsonpointer.Parse(string(made)); err == nil {
+	if _, err := jsonpointer.Standard.Parse(string(made)); err == nil {
 		t.Error("Parse reads what no option admits")
 	}
 	if got := slices.Collect(made.Tokens()); !slices.Equal(got, tokens) {
@@ -345,20 +355,43 @@ func TestTheWritersHaveNoLimit(t *testing.T) {
 	if want := string(made) + "/" + strings.Repeat("~0", 40000); err != nil || string(child) != want {
 		t.Errorf("Child: %d octets, %v, want %d", len(child), err, len(want))
 	}
-	fragment, err := jsonpointer.Fragment(made)
-	if want := secondWriteFragment(string(made)); err != nil || fragment != want || len(fragment) <= 65536 {
-		t.Errorf("Fragment: %d octets, %v, want %d", len(fragment), err, len(want))
-	}
-	if back, err := jsonpointer.ParseFragment(fragment); err == nil {
-		t.Errorf("ParseFragment reads what no option admits: %d octets", len(back))
-	}
-	parser, err := jsonpointer.NewFragmentParser(jsonpointer.ParserOptions{MaxLength: new(65536)})
+	want := secondWriteFragment(string(made))
+	var handed []int64
+	refusal := lengthsOf(func(c jsonpointer.Constraint, count, bound int64) { handed = []int64{count, bound} })
+	wide, err := jsonpointer.NewFormat(jsonpointer.Options{Form: jsonpointer.FormFragment,
+		MaxLength: new(int64(65536)), WriteRefusal: refusal})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := parser.Parse(fragment); err == nil {
-		t.Error("a Parser of the greatest length reads it")
+	dst := []byte("#")
+	got, err := wide.Append(dst, made)
+	if string(got) != "#" || err != errLength || !slices.Equal(handed, []int64{int64(len(want)), 65536}) {
+		t.Errorf("the fragment's write: %d octets, %v, handed %v, want the count %d", len(got), err, handed, len(want))
 	}
+	if wide.Writable(made) || wide.WritableTokens(tokens) {
+		t.Error("a pointer past the greatest length is writable")
+	}
+	if _, err := jsonpointer.Standard.Append(nil, made); err == nil {
+		t.Error("Standard writes a pointer past its MaxLength")
+	}
+}
+
+var errLength = errors.New("a length")
+
+// lengthsOf is a write refusal that hands its caller the figures of a length.
+type lengthsOf func(c jsonpointer.Constraint, count, bound int64)
+
+func (l lengthsOf) Syntax(string, *jsonpointer.Format, jsonpointer.Reason, int) error {
+	return errors.New("a syntax")
+}
+
+func (l lengthsOf) Length(_ *jsonpointer.Format, c jsonpointer.Constraint, count, bound int64) error {
+	l(c, count, bound)
+	return errLength
+}
+
+func (l lengthsOf) Unwritable(*jsonpointer.Format, jsonpointer.TokenReason, int) error {
+	return errors.New("unwritable")
 }
 
 // An index of more than 32 bits has its value whole, and one of more than 2^53 - 1 has none, on
@@ -381,4 +414,15 @@ func TestAnArrayIndexBeyond32Bits(t *testing.T) {
 			t.Errorf("%.20s is an array index", token)
 		}
 	}
+}
+
+// pointerFormat and fragmentFormat make the format of a form from the options of lengths.
+func pointerFormat(o jsonpointer.Options) (*jsonpointer.Format, error) {
+	o.Form = jsonpointer.FormText
+	return jsonpointer.NewFormat(o)
+}
+
+func fragmentFormat(o jsonpointer.Options) (*jsonpointer.Format, error) {
+	o.Form = jsonpointer.FormFragment
+	return jsonpointer.NewFormat(o)
 }

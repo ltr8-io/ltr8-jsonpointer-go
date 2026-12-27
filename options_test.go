@@ -15,40 +15,40 @@ func TestOptions(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		fragment bool
-		options  jsonpointer.ParserOptions
+		options  jsonpointer.Options
 		want     string // "" where the options make a parser.
 	}{
-		{"nothing", false, jsonpointer.ParserOptions{}, ""},
-		{"the least and the greatest", false, jsonpointer.ParserOptions{MinLength: new(0), MaxLength: new(8192)}, ""},
-		{"a maximum of 0", false, jsonpointer.ParserOptions{MaxLength: new(0)}, ""},
-		{"a least of the default maximum", false, jsonpointer.ParserOptions{MinLength: new(1024)}, ""},
-		{"a least and a maximum that are equal", false, jsonpointer.ParserOptions{MinLength: new(5), MaxLength: new(5)}, ""},
-		{"a minimum below 0", false, jsonpointer.ParserOptions{MinLength: new(-1)}, "jsonpointer: MinLength is -1, below 0"},
-		{"a maximum below 0", false, jsonpointer.ParserOptions{MaxLength: new(-1)}, "jsonpointer: MaxLength is -1, below 0"},
-		{"a maximum past the upper bound", false, jsonpointer.ParserOptions{MaxLength: new(8193)}, "jsonpointer: MaxLength is 8193, above 8192"},
-		{"a minimum past the maximum", false, jsonpointer.ParserOptions{MinLength: new(3), MaxLength: new(2)},
+		{"nothing", false, jsonpointer.Options{}, ""},
+		{"the least and the greatest", false, jsonpointer.Options{MinLength: new(int64(0)), MaxLength: new(int64(8192))}, ""},
+		{"a maximum of 0", false, jsonpointer.Options{MaxLength: new(int64(0))}, ""},
+		{"a least of the default maximum", false, jsonpointer.Options{MinLength: new(int64(1024))}, ""},
+		{"a least and a maximum that are equal", false, jsonpointer.Options{MinLength: new(int64(5)), MaxLength: new(int64(5))}, ""},
+		{"a minimum below 0", false, jsonpointer.Options{MinLength: new(int64(-1))}, "jsonpointer: MinLength is -1, below 0"},
+		{"a maximum below 0", false, jsonpointer.Options{MaxLength: new(int64(-1))}, "jsonpointer: MaxLength is -1, below 0"},
+		{"a maximum past the upper bound", false, jsonpointer.Options{MaxLength: new(int64(8193))}, "jsonpointer: MaxLength is 8193, above 8192"},
+		{"a minimum past the maximum", false, jsonpointer.Options{MinLength: new(int64(3)), MaxLength: new(int64(2))},
 			"jsonpointer: MinLength is 3, above MaxLength, 2"},
-		{"a minimum past a maximum of 0", false, jsonpointer.ParserOptions{MinLength: new(1), MaxLength: new(0)},
+		{"a minimum past a maximum of 0", false, jsonpointer.Options{MinLength: new(int64(1)), MaxLength: new(int64(0))},
 			"jsonpointer: MinLength is 1, above MaxLength, 0"},
-		{"a minimum past the default maximum", false, jsonpointer.ParserOptions{MinLength: new(1025)},
+		{"a minimum past the default maximum", false, jsonpointer.Options{MinLength: new(int64(1025))},
 			"jsonpointer: MinLength is 1025, above the 1024 that a text may hold where MaxLength is not set"},
-		{"both below 0, the minimum first", false, jsonpointer.ParserOptions{MinLength: new(-2), MaxLength: new(-1)},
+		{"both below 0, the minimum first", false, jsonpointer.Options{MinLength: new(int64(-2)), MaxLength: new(int64(-1))},
 			"jsonpointer: MinLength is -2, below 0"},
 		{"a minimum below 0 and a maximum past the bound, the minimum first", false,
-			jsonpointer.ParserOptions{MinLength: new(-1), MaxLength: new(9000)}, "jsonpointer: MinLength is -1, below 0"},
-		{"a maximum past the bound and a minimum past it", false, jsonpointer.ParserOptions{MinLength: new(9000), MaxLength: new(9000)},
+			jsonpointer.Options{MinLength: new(int64(-1)), MaxLength: new(int64(9000))}, "jsonpointer: MinLength is -1, below 0"},
+		{"a maximum past the bound and a minimum past it", false, jsonpointer.Options{MinLength: new(int64(9000)), MaxLength: new(int64(9000))},
 			"jsonpointer: MaxLength is 9000, above 8192"},
-		{"a fragment of nothing", true, jsonpointer.ParserOptions{}, ""},
-		{"a fragment of the greatest", true, jsonpointer.ParserOptions{MaxLength: new(65536)}, ""},
-		{"a fragment's minimum of the default maximum", true, jsonpointer.ParserOptions{MinLength: new(8192)}, ""},
-		{"a fragment's minimum below 0", true, jsonpointer.ParserOptions{MinLength: new(-1)}, "jsonpointer: MinLength is -1, below 0"},
-		{"a fragment's maximum below 0", true, jsonpointer.ParserOptions{MaxLength: new(-1)}, "jsonpointer: MaxLength is -1, below 0"},
-		{"a fragment's maximum past the bound", true, jsonpointer.ParserOptions{MaxLength: new(65537)},
+		{"a fragment of nothing", true, jsonpointer.Options{}, ""},
+		{"a fragment of the greatest", true, jsonpointer.Options{MaxLength: new(int64(65536))}, ""},
+		{"a fragment's minimum of the default maximum", true, jsonpointer.Options{MinLength: new(int64(8192))}, ""},
+		{"a fragment's minimum below 0", true, jsonpointer.Options{MinLength: new(int64(-1))}, "jsonpointer: MinLength is -1, below 0"},
+		{"a fragment's maximum below 0", true, jsonpointer.Options{MaxLength: new(int64(-1))}, "jsonpointer: MaxLength is -1, below 0"},
+		{"a fragment's maximum past the bound", true, jsonpointer.Options{MaxLength: new(int64(65537))},
 			"jsonpointer: MaxLength is 65537, above 65536"},
-		{"a pointer's bound is not a fragment's", true, jsonpointer.ParserOptions{MaxLength: new(8193)}, ""},
-		{"a fragment's minimum past the maximum", true, jsonpointer.ParserOptions{MinLength: new(9), MaxLength: new(8)},
+		{"a pointer's bound is not a fragment's", true, jsonpointer.Options{MaxLength: new(int64(8193))}, ""},
+		{"a fragment's minimum past the maximum", true, jsonpointer.Options{MinLength: new(int64(9)), MaxLength: new(int64(8))},
 			"jsonpointer: MinLength is 9, above MaxLength, 8"},
-		{"a fragment's minimum past the default maximum", true, jsonpointer.ParserOptions{MinLength: new(8193)},
+		{"a fragment's minimum past the default maximum", true, jsonpointer.Options{MinLength: new(int64(8193))},
 			"jsonpointer: MinLength is 8193, above the 8192 that a text may hold where MaxLength is not set"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -82,9 +82,9 @@ func TestTheDefaultAndTheUpperBound(t *testing.T) {
 		defaultMax, upperMax int
 	}{{false, 1024, 8192}, {true, 8192, 65536}} {
 		text := func(n int) string { return "/" + strings.Repeat("a", n-1) }
-		read, valid := jsonpointer.Parse, jsonpointer.Valid
+		read, valid := jsonpointer.Standard.Parse, jsonpointer.Standard.Valid
 		if tc.fragment {
-			read, valid = jsonpointer.ParseFragment, jsonpointer.ValidFragment
+			read, valid = jsonpointer.StandardFragment.Parse, jsonpointer.StandardFragment.Valid
 		}
 		for _, n := range []int{tc.defaultMax - 1, tc.defaultMax} {
 			if _, err := read(text(n)); err != nil || !valid(text(n)) {
@@ -96,7 +96,7 @@ func TestTheDefaultAndTheUpperBound(t *testing.T) {
 			t.Errorf("fragment %v: %d bytes: %v", tc.fragment, tc.defaultMax+1, err)
 		}
 		raised, err := newParser(map[bool]string{false: "pointer", true: "fragment"}[tc.fragment],
-			jsonpointer.ParserOptions{MaxLength: new(tc.upperMax)})
+			jsonpointer.Options{MaxLength: new(int64(tc.upperMax))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestTheDefaultAndTheUpperBound(t *testing.T) {
 		}
 		// The default of a parser made of no maximum is the same, and a minimum alone changes none.
 		plain, err := newParser(map[bool]string{false: "pointer", true: "fragment"}[tc.fragment],
-			jsonpointer.ParserOptions{MinLength: new(1)})
+			jsonpointer.Options{MinLength: new(int64(1))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,7 +139,7 @@ func constraintOf(err error) string {
 // one, "~0" counts two, "%C3%A9" six, and each maximal subpart of ill-formed octets one. A text of
 // the limit is read, one under it too, and one over it is refused, whatever the octets.
 func TestTheLengthIsOfCodePointsAsWritten(t *testing.T) {
-	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(64), MaxLength: new(64)})
+	parser, err := jsonpointer.NewFormat(jsonpointer.Options{MinLength: new(int64(64)), MaxLength: new(int64(64))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,18 +174,18 @@ func TestTheLengthIsOfCodePointsAsWritten(t *testing.T) {
 			points int
 			want   string
 		}{{1023, want}, {1024, "MaxLength"}} {
-			_, err := jsonpointer.Parse(at(c.points))
+			_, err := jsonpointer.Standard.Parse(at(c.points))
 			if got := constraintOf(err); got != c.want {
 				t.Errorf("%s, %d of them: %q, want %q", tc.name, c.points, got, c.want)
 			}
-			if valid := jsonpointer.Valid(at(c.points)); valid != (c.want == "" && !ill) {
+			if valid := jsonpointer.Standard.Valid(at(c.points)); valid != (c.want == "" && !ill) {
 				t.Errorf("%s, %d of them: Valid %v", tc.name, c.points, valid)
 			}
 		}
 	}
 	// A lead that its follower leaves is a subpart, and the follower another: ED A0 80 is three.
 	for max, want := range map[int]string{2: "MaxLength", 3: "MaxLength", 4: "[ENCODING]"} {
-		parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(max)})
+		parser, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(max))})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -195,31 +195,31 @@ func TestTheLengthIsOfCodePointsAsWritten(t *testing.T) {
 		}
 	}
 	// A refusal by length is by the length alone, whatever else is wrong with the text.
-	_, err = jsonpointer.Parse("x" + strings.Repeat("\xff~", 600))
+	_, err = jsonpointer.Standard.Parse("x" + strings.Repeat("\xff~", 600))
 	if _, ok := err.(*jsonpointer.ConstraintError); !ok {
 		t.Errorf("a long text of faults: %v", err)
 	}
 	// And a text that is short in code points and long in octets is read.
 	wide := "/" + strings.Repeat("\U0001f600", 1023) // 4,093 octets.
-	if _, err := jsonpointer.Parse(wide); err != nil {
+	if _, err := jsonpointer.Standard.Parse(wide); err != nil {
 		t.Errorf("1,024 code points of four octets: %v", err)
 	}
 	escapes := "/" + strings.Repeat("~0", 511) + "ab" // 1 + 1022 + 2 = 1025.
-	if _, err := jsonpointer.Parse(escapes); err == nil {
+	if _, err := jsonpointer.Standard.Parse(escapes); err == nil {
 		t.Errorf("an escape counts two code points: %d", len(escapes))
 	}
-	if _, err := jsonpointer.Parse(escapes[:len(escapes)-1]); err != nil {
+	if _, err := jsonpointer.Standard.Parse(escapes[:len(escapes)-1]); err != nil {
 		t.Error(err)
 	}
 	percents := "/" + strings.Repeat("%C3%A9", 1365) // 1 + 8190 = 8191 code points.
-	if _, err := jsonpointer.ParseFragment(percents); err != nil {
+	if _, err := jsonpointer.StandardFragment.Parse(percents); err != nil {
 		t.Errorf("1,365 encoded characters of a fragment: %v", err)
 	}
-	if _, err := jsonpointer.ParseFragment(percents + "%C3%A9"); err == nil {
+	if _, err := jsonpointer.StandardFragment.Parse(percents + "%C3%A9"); err == nil {
 		t.Error("a fragment of 8,197 code points as written is read")
 	}
 	// The pointer that a long fragment stands for is not bound by a pointer's maximum.
-	long, err := newParser("fragment", jsonpointer.ParserOptions{MaxLength: new(65536)})
+	long, err := newParser("fragment", jsonpointer.Options{MaxLength: new(int64(65536))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestTheLengthIsOfCodePointsAsWritten(t *testing.T) {
 // A zero is a number that a caller sets, and a nil is no option: a maximum of 0 admits the empty
 // text alone, and a minimum of 0 admits every.
 func TestAZeroIsSet(t *testing.T) {
-	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(0)})
+	parser, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(0))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,19 +245,19 @@ func TestAZeroIsSet(t *testing.T) {
 	if !parser.Valid("") || parser.Valid("/") {
 		t.Error("Valid of a maximum of 0")
 	}
-	if parser, err = jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(0)}); err != nil || !parser.Valid("") {
+	if parser, err = jsonpointer.NewFormat(jsonpointer.Options{MinLength: new(int64(0))}); err != nil || !parser.Valid("") {
 		t.Errorf("a minimum of 0: %v", err)
 	}
-	if parser, err = jsonpointer.NewFragmentParser(jsonpointer.ParserOptions{MinLength: new(1)}); err != nil || parser.Valid("") || !parser.Valid("/") {
+	if parser, err = jsonpointer.NewFormat(jsonpointer.Options{Form: jsonpointer.FormFragment, MinLength: new(int64(1))}); err != nil || parser.Valid("") || !parser.Valid("/") {
 		t.Errorf("a minimum of 1 of a fragment: %v", err)
 	}
 }
 
 // A parser keeps none of the caller's pointers, and options are not changed by it.
 func TestNothingOfTheCallerIsKept(t *testing.T) {
-	min, max := 2, 4
-	options := jsonpointer.ParserOptions{MinLength: &min, MaxLength: &max}
-	parser, err := jsonpointer.NewParser(options)
+	min, max := int64(2), int64(4)
+	options := jsonpointer.Options{MinLength: &min, MaxLength: &max}
+	parser, err := pointerFormat(options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,33 +269,45 @@ func TestNothingOfTheCallerIsKept(t *testing.T) {
 		t.Error("a parser follows the caller's variables")
 	}
 	// The same options, once more with other numbers, give another parser.
-	other, err := jsonpointer.NewParser(options)
+	other, err := pointerFormat(options)
 	if err == nil {
 		t.Errorf("a maximum past the bound makes a parser: %v", other)
 	}
 }
 
-// The zero Parser reads nothing and panics, with a message that is compared, in each of its
-// methods. A caller who ignores the error of NewParser meets it where the parser is used.
+// The zero Format reads and writes nothing and panics, with a message that is compared, in each of
+// its methods: it is no format that a caller made. A Format beside an error is nil.
 func TestZeroValues(t *testing.T) {
-	const want = "jsonpointer: the zero Parser reads nothing; NewParser and NewFragmentParser make one"
-	for name, use := range map[string]func(p jsonpointer.Parser){
-		"Parse":        func(p jsonpointer.Parser) { _, _ = p.Parse("") },
-		"Valid":        func(p jsonpointer.Parser) { p.Valid("") },
-		"Parse, long":  func(p jsonpointer.Parser) { _, _ = p.Parse(strings.Repeat("a", 5000)) },
-		"Valid, short": func(p jsonpointer.Parser) { p.Valid("/a") },
+	const want = "jsonpointer: the zero Format reads and writes nothing; NewFormat makes one"
+	for name, use := range map[string]func(p *jsonpointer.Format){
+		"Parse":        func(p *jsonpointer.Format) { _, _ = p.Parse("") },
+		"Valid":        func(p *jsonpointer.Format) { p.Valid("") },
+		"Parse, long":  func(p *jsonpointer.Format) { _, _ = p.Parse(strings.Repeat("a", 5000)) },
+		"Valid, short": func(p *jsonpointer.Format) { p.Valid("/a") },
+		"TryParse":     func(p *jsonpointer.Format) { _, _ = p.TryParse("/a") },
+		"ParseString":  func(p *jsonpointer.Format) { _, _ = p.ParseString("/a") },
+		"ParseBytes":   func(p *jsonpointer.Format) { _, _ = p.ParseBytes([]byte("/a"), 0, 2) },
+		"ParseValue": func(p *jsonpointer.Format) {
+			_, _ = jsonpointer.ParseValue(p, "/a", 0, func(n int, _ string) int { return n })
+		},
+		"Append":       func(p *jsonpointer.Format) { _, _ = p.Append(nil, "/a") },
+		"AppendTokens": func(p *jsonpointer.Format) { _, _ = p.AppendTokens(nil, []string{"a"}) },
+		"AppendString": func(p *jsonpointer.Format) { _, _ = p.AppendString(nil, "/a") },
+		"Writable":     func(p *jsonpointer.Format) { p.Writable("/a") },
+		"MaxLength":    func(p *jsonpointer.Format) { p.MaxLength() },
+		"Form":         func(p *jsonpointer.Format) { p.Form() },
 	} {
 		func() {
 			defer func() {
 				if got := fmt.Sprint(recover()); got != want {
-					t.Errorf("%s of the zero Parser: %q", name, got)
+					t.Errorf("%s of the zero Format: %q", name, got)
 				}
 			}()
-			use(jsonpointer.Parser{})
+			use(new(jsonpointer.Format))
 		}()
 	}
-	// The zero ParserOptions are no option: the default.
-	parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{})
+	// The zero Options are no option: the default.
+	parser, err := jsonpointer.NewFormat(jsonpointer.Options{})
 	if err != nil || !parser.Valid("/"+strings.Repeat("a", 1023)) || parser.Valid("/"+strings.Repeat("a", 1024)) {
 		t.Errorf("the zero options: %v", err)
 	}

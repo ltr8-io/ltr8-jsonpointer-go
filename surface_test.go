@@ -20,31 +20,64 @@ import (
 // The surface is what the hub's docs/surface.md lists for the Go and nothing more: what is public
 // after 1.0.0 cannot be taken away. A name added here is added to the hub's docs/surface.md too.
 var wantSurface = []string{
-	"ArrayIndex", "Child", "Constraint", "ConstraintError", "ConstraintError.Bound", "ConstraintError.Constraint", "ParserError", "ConstraintError.Error",
-	"ConstraintMaxLength", "ConstraintMinLength", "Fragment", "FromTokens", "IsAfterLast", "IsArrayIndex",
-	"NewFragmentParser", "NewParser", "Parse", "SyntaxError", "SyntaxError.Error", "SyntaxError.Index",
-	"SyntaxError.Reason", "ParseFragment", "Parser", "Parser.Parse", "Parser.Valid", "ParserOptions",
-	"ParserOptions.MaxLength", "ParserOptions.MinLength", "Reason", "ReasonCharacter", "ReasonEncoding",
-	"ReasonEscape", "ReasonPercent", "ReasonStart", "TokenError", "TokenError.Error", "TokenError.Reason",
-	"TokenError.Token", "Valid", "ValidFragment",
+	"ArrayIndex", "Child", "Constraint", "ConstraintError", "ConstraintError.Bound",
+	"ConstraintError.Constraint", "ConstraintError.Error", "ConstraintMaxLength", "ConstraintMinLength",
+	"Form", "FormFragment", "FormText", "Format", "Format.Append", "Format.AppendString",
+	"Format.AppendTokens", "Format.Form", "Format.MaxLength", "Format.MinLength", "Format.Parse",
+	"Format.ParseBytes", "Format.ParseRange", "Format.ParseString", "Format.ParseStringBytes",
+	"Format.ParseStringRange", "Format.TryParse", "Format.TryParseBytes", "Format.TryParseRange",
+	"Format.TryParseString", "Format.TryParseStringBytes", "Format.TryParseStringRange",
+	"Format.Valid", "Format.ValidBytes", "Format.ValidRange", "Format.Writable",
+	"Format.WritableString", "Format.WritableTokens", "Fragment", "FromTokens", "IsAfterLast",
+	"IsArrayIndex", "NewFormat", "Options", "Options.Form", "Options.MaxLength", "Options.MinLength",
+	"Options.ReadRefusal", "Options.WriteRefusal", "ParseValue", "ParseValueBytes", "ParseValueRange",
+	"ParserError", "ReadRefusal", "Reason", "ReasonCharacter", "ReasonEncoding", "ReasonEscape",
+	"ReasonPercent", "ReasonStart", "Standard", "StandardFragment", "SyntaxError", "SyntaxError.Error", "SyntaxError.Index",
+	"SyntaxError.Reason", "TokenError", "TokenError.Error", "TokenError.Reason", "TokenError.Token",
+	"TokenReason", "TokenReasonEncoding", "TryParseValue", "TryParseValueBytes", "TryParseValueRange",
+	"WriteRefusal",
 }
 
 // What the signatures are, which compile or do not.
 var (
-	_ func(string) (jsontext.Pointer, error)                      = jsonpointer.Parse
-	_ func(string) bool                                           = jsonpointer.Valid
-	_ func(string) (jsontext.Pointer, error)                      = jsonpointer.ParseFragment
-	_ func(string) bool                                           = jsonpointer.ValidFragment
-	_ func(...string) (jsontext.Pointer, error)                   = jsonpointer.FromTokens
-	_ func(jsontext.Pointer, string) (jsontext.Pointer, error)    = jsonpointer.Child
-	_ func(jsontext.Pointer) (string, error)                      = jsonpointer.Fragment
-	_ func(string) bool                                           = jsonpointer.IsArrayIndex
-	_ func(string) (int64, bool)                                  = jsonpointer.ArrayIndex
-	_ func(string) bool                                           = jsonpointer.IsAfterLast
-	_ func(jsonpointer.ParserOptions) (jsonpointer.Parser, error) = jsonpointer.NewParser
-	_ func(jsonpointer.ParserOptions) (jsonpointer.Parser, error) = jsonpointer.NewFragmentParser
-	_ func(jsonpointer.Parser, string) (jsontext.Pointer, error)  = jsonpointer.Parser.Parse
-	_ func(jsonpointer.Parser, string) bool                       = jsonpointer.Parser.Valid
+	_ func(...string) (jsontext.Pointer, error)                                            = jsonpointer.FromTokens
+	_ func(jsontext.Pointer, string) (jsontext.Pointer, error)                             = jsonpointer.Child
+	_ func(string) bool                                                                    = jsonpointer.IsArrayIndex
+	_ func(string) (int64, bool)                                                           = jsonpointer.ArrayIndex
+	_ func(string) bool                                                                    = jsonpointer.IsAfterLast
+	_ func(jsonpointer.Options) (*jsonpointer.Format, error)                               = jsonpointer.NewFormat
+	_ *jsonpointer.Format                                                                  = jsonpointer.Standard
+	_ *jsonpointer.Format                                                                  = jsonpointer.StandardFragment
+	_ func(*jsonpointer.Format, string) (jsontext.Pointer, error)                          = (*jsonpointer.Format).Parse
+	_ func(*jsonpointer.Format, string, int, int) (jsontext.Pointer, error)                = (*jsonpointer.Format).ParseRange
+	_ func(*jsonpointer.Format, []byte, int, int) (jsontext.Pointer, error)                = (*jsonpointer.Format).ParseBytes
+	_ func(*jsonpointer.Format, string) (jsontext.Pointer, bool)                           = (*jsonpointer.Format).TryParse
+	_ func(*jsonpointer.Format, string, int, int) (jsontext.Pointer, bool)                 = (*jsonpointer.Format).TryParseRange
+	_ func(*jsonpointer.Format, []byte, int, int) (jsontext.Pointer, bool)                 = (*jsonpointer.Format).TryParseBytes
+	_ func(*jsonpointer.Format, string) (string, error)                                    = (*jsonpointer.Format).ParseString
+	_ func(*jsonpointer.Format, string, int, int) (string, error)                          = (*jsonpointer.Format).ParseStringRange
+	_ func(*jsonpointer.Format, []byte, int, int) (string, error)                          = (*jsonpointer.Format).ParseStringBytes
+	_ func(*jsonpointer.Format, string) (string, bool)                                     = (*jsonpointer.Format).TryParseString
+	_ func(*jsonpointer.Format, string, int, int) (string, bool)                           = (*jsonpointer.Format).TryParseStringRange
+	_ func(*jsonpointer.Format, []byte, int, int) (string, bool)                           = (*jsonpointer.Format).TryParseStringBytes
+	_ func(*jsonpointer.Format, string) bool                                               = (*jsonpointer.Format).Valid
+	_ func(*jsonpointer.Format, string, int, int) bool                                     = (*jsonpointer.Format).ValidRange
+	_ func(*jsonpointer.Format, []byte, int, int) bool                                     = (*jsonpointer.Format).ValidBytes
+	_ func(*jsonpointer.Format, []byte, jsontext.Pointer) ([]byte, error)                  = (*jsonpointer.Format).Append
+	_ func(*jsonpointer.Format, []byte, []string) ([]byte, error)                          = (*jsonpointer.Format).AppendTokens
+	_ func(*jsonpointer.Format, []byte, string) ([]byte, error)                            = (*jsonpointer.Format).AppendString
+	_ func(*jsonpointer.Format, jsontext.Pointer) bool                                     = (*jsonpointer.Format).Writable
+	_ func(*jsonpointer.Format, []string) bool                                             = (*jsonpointer.Format).WritableTokens
+	_ func(*jsonpointer.Format, string) bool                                               = (*jsonpointer.Format).WritableString
+	_ func(*jsonpointer.Format) jsonpointer.Form                                           = (*jsonpointer.Format).Form
+	_ func(*jsonpointer.Format) int64                                                      = (*jsonpointer.Format).MinLength
+	_ func(*jsonpointer.Format) int64                                                      = (*jsonpointer.Format).MaxLength
+	_ func(*jsonpointer.Format, string, int, func(int, string) int) (int, error)           = jsonpointer.ParseValue[int]
+	_ func(*jsonpointer.Format, string, int, int, int, func(int, string) int) (int, error) = jsonpointer.ParseValueRange[int]
+	_ func(*jsonpointer.Format, []byte, int, int, int, func(int, string) int) (int, error) = jsonpointer.ParseValueBytes[int]
+	_ func(*jsonpointer.Format, string, int, func(int, string) int) (int, bool)            = jsonpointer.TryParseValue[int]
+	_ func(*jsonpointer.Format, string, int, int, int, func(int, string) int) (int, bool)  = jsonpointer.TryParseValueRange[int]
+	_ func(*jsonpointer.Format, []byte, int, int, int, func(int, string) int) (int, bool)  = jsonpointer.TryParseValueBytes[int]
 )
 
 func sources(t *testing.T) (*token.FileSet, []*ast.File) {
@@ -202,6 +235,11 @@ func TestTheKindOfEachName(t *testing.T) {
 	}{
 		{reflect.TypeFor[jsonpointer.Reason](), reflect.String, "Reason"},
 		{reflect.TypeFor[jsonpointer.Constraint](), reflect.String, "Constraint"},
+		{reflect.TypeFor[jsonpointer.TokenReason](), reflect.String, "TokenReason"},
+		{reflect.TypeFor[jsonpointer.Form](), reflect.Uint8, "Form"},
+		{reflect.TypeFor[jsonpointer.Format](), reflect.Struct, "Format"},
+		{reflect.TypeFor[jsonpointer.ReadRefusal](), reflect.Interface, "ReadRefusal"},
+		{reflect.TypeFor[jsonpointer.WriteRefusal](), reflect.Interface, "WriteRefusal"},
 	} {
 		if tc.typ.Kind() != tc.kind || tc.typ.PkgPath() != path || tc.typ.Name() != tc.name {
 			t.Errorf("%v is %v, named %q of %q", tc.typ, tc.typ.Kind(), tc.typ.Name(), tc.typ.PkgPath())
@@ -223,6 +261,9 @@ func TestTheKindOfEachName(t *testing.T) {
 		{jsonpointer.ReasonEscape, reflect.TypeFor[jsonpointer.Reason]()},
 		{jsonpointer.ConstraintMinLength, reflect.TypeFor[jsonpointer.Constraint]()},
 		{jsonpointer.ConstraintMaxLength, reflect.TypeFor[jsonpointer.Constraint]()},
+		{jsonpointer.TokenReasonEncoding, reflect.TypeFor[jsonpointer.TokenReason]()},
+		{jsonpointer.FormText, reflect.TypeFor[jsonpointer.Form]()},
+		{jsonpointer.FormFragment, reflect.TypeFor[jsonpointer.Form]()},
 	} {
 		if reflect.TypeOf(c.value) != c.typ {
 			t.Errorf("%v is a %T, want %v", c.value, c.value, c.typ)
@@ -230,7 +271,7 @@ func TestTheKindOfEachName(t *testing.T) {
 	}
 	errorType := reflect.TypeFor[error]()
 	for _, value := range []any{jsonpointer.SyntaxError{}, jsonpointer.ConstraintError{}, jsonpointer.TokenError{},
-		jsonpointer.Parser{}, jsonpointer.ParserOptions{}} {
+		jsonpointer.Format{}, jsonpointer.Options{}, new(jsonpointer.Format)} {
 		if reflect.TypeOf(value).Implements(errorType) {
 			t.Errorf("a %T as a value is an error: only its pointer is", value)
 		}
@@ -254,11 +295,13 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[jsonpointer.SyntaxError](), []field{
 			{"Reason", reflect.TypeFor[jsonpointer.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[jsonpointer.ConstraintError](), []field{
-			{"Constraint", reflect.TypeFor[jsonpointer.Constraint]()}, {"Bound", reflect.TypeFor[int]()}}},
+			{"Constraint", reflect.TypeFor[jsonpointer.Constraint]()}, {"Bound", reflect.TypeFor[int64]()}}},
 		{reflect.TypeFor[jsonpointer.TokenError](), []field{
-			{"Reason", reflect.TypeFor[jsonpointer.Reason]()}, {"Token", reflect.TypeFor[int]()}}},
-		{reflect.TypeFor[jsonpointer.ParserOptions](), []field{
-			{"MinLength", reflect.TypeFor[*int]()}, {"MaxLength", reflect.TypeFor[*int]()}}},
+			{"Reason", reflect.TypeFor[jsonpointer.TokenReason]()}, {"Token", reflect.TypeFor[int]()}}},
+		{reflect.TypeFor[jsonpointer.Options](), []field{
+			{"Form", reflect.TypeFor[jsonpointer.Form]()}, {"MinLength", reflect.TypeFor[*int64]()},
+			{"MaxLength", reflect.TypeFor[*int64]()}, {"ReadRefusal", reflect.TypeFor[jsonpointer.ReadRefusal]()},
+			{"WriteRefusal", reflect.TypeFor[jsonpointer.WriteRefusal]()}}},
 	} {
 		// The exported fields come first and are the public ones; any after them are private.
 		public := 0
@@ -280,23 +323,33 @@ func TestTheKindOfEachName(t *testing.T) {
 			}
 		}
 	}
-	// A Parser shows no field but the guard against ==, and its other fields are unexported.
-	parserType := reflect.TypeFor[jsonpointer.Parser]()
-	if guard := parserType.Field(0); guard.Name != "_" || guard.Type != reflect.TypeFor[[0]func()]() {
-		t.Errorf("the first field of a Parser is %s %v", guard.Name, guard.Type)
+	// A Format shows no field but the guard against ==, and its other fields are unexported.
+	formatType := reflect.TypeFor[jsonpointer.Format]()
+	if guard := formatType.Field(0); guard.Name != "_" || guard.Type != reflect.TypeFor[[0]func()]() {
+		t.Errorf("the first field of a Format is %s %v", guard.Name, guard.Type)
 	}
-	for i := range parserType.NumField() {
-		if parserType.Field(i).IsExported() || parserType.Field(i).Anonymous {
-			t.Errorf("a Parser's field %s is exported or embedded", parserType.Field(i).Name)
+	for i := range formatType.NumField() {
+		if formatType.Field(i).IsExported() || formatType.Field(i).Anonymous {
+			t.Errorf("a Format's field %s is exported or embedded", formatType.Field(i).Name)
 		}
 	}
-	// Each method is on the receiver that the surface says: the value of a Parser, and the pointer
-	// of an error.
+	if formatType.NumMethod() != 0 {
+		t.Error("a Format as a value has methods: they are its pointer's")
+	}
+	// Each method is on the receiver that the surface says: the pointer of a Format, and the
+	// pointer of an error. The refusals' methods are the rules' kinds that a read or a write of the
+	// library reaches.
 	for _, tc := range []struct {
 		typ     reflect.Type
 		methods []string
 	}{
-		{reflect.TypeFor[jsonpointer.Parser](), []string{"Parse", "Valid"}},
+		{reflect.TypeFor[*jsonpointer.Format](), []string{"Append", "AppendString", "AppendTokens", "Form",
+			"MaxLength", "MinLength", "Parse", "ParseBytes", "ParseRange", "ParseString", "ParseStringBytes",
+			"ParseStringRange", "TryParse", "TryParseBytes", "TryParseRange", "TryParseString",
+			"TryParseStringBytes", "TryParseStringRange", "Valid", "ValidBytes", "ValidRange", "Writable",
+			"WritableString", "WritableTokens"}},
+		{reflect.TypeFor[jsonpointer.ReadRefusal](), []string{"Length", "Syntax"}},
+		{reflect.TypeFor[jsonpointer.WriteRefusal](), []string{"Length", "Syntax", "Unwritable"}},
 		{reflect.TypeFor[*jsonpointer.SyntaxError](), []string{"Error"}},
 		{reflect.TypeFor[*jsonpointer.ConstraintError](), []string{"Error"}},
 		{reflect.TypeFor[*jsonpointer.TokenError](), []string{"Error"}},
@@ -310,31 +363,34 @@ func TestTheKindOfEachName(t *testing.T) {
 		}
 	}
 	// A read answers its own error and not one that wraps it, as the type of the value itself.
-	parser, _ := jsonpointer.NewParser(jsonpointer.ParserOptions{MaxLength: new(1)})
+	parser, _ := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(1))})
 	for name, tc := range map[string]struct {
 		err  func() error
 		want reflect.Type
 	}{
-		"Parse of a fault":      {func() error { _, err := jsonpointer.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
-		"Parse of a length":     {func() error { _, err := jsonpointer.Parse(strings.Repeat("/", 1025)); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
-		"ParseFragment":         {func() error { _, err := jsonpointer.ParseFragment("#"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
-		"Parser.Parse a length": {func() error { _, err := parser.Parse("/ab"); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
-		"Parser.Parse a fault":  {func() error { _, err := parser.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
-		"FromTokens":            {func() error { _, err := jsonpointer.FromTokens("\xff"); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
-		"Child, the token":      {func() error { _, err := jsonpointer.Child("", "\xff"); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
-		"Child, the pointer":    {func() error { _, err := jsonpointer.Child("a", ""); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
-		"Fragment":              {func() error { _, err := jsonpointer.Fragment("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
-		"a pointer that reads":  {func() error { _, err := parser.Parse("/"); return err }, nil},
+		"Parse of a fault":       {func() error { _, err := jsonpointer.Standard.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"Parse of a length":      {func() error { _, err := jsonpointer.Standard.Parse(strings.Repeat("/", 1025)); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
+		"StandardFragment.Parse": {func() error { _, err := jsonpointer.StandardFragment.Parse("#"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"Format.Parse a length":  {func() error { _, err := parser.Parse("/ab"); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
+		"Format.Parse a fault":   {func() error { _, err := parser.Parse("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"FromTokens":             {func() error { _, err := jsonpointer.FromTokens("\xff"); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
+		"Child, the token":       {func() error { _, err := jsonpointer.Child("", "\xff"); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
+		"Child, the pointer":     {func() error { _, err := jsonpointer.Child("a", ""); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"Fragment":               {func() error { _, err := jsonpointer.Fragment("a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"AppendTokens":           {func() error { _, err := jsonpointer.Standard.AppendTokens(nil, []string{"\xff"}); return err }, reflect.TypeFor[*jsonpointer.TokenError]()},
+		"AppendString":           {func() error { _, err := jsonpointer.Standard.AppendString(nil, "a"); return err }, reflect.TypeFor[*jsonpointer.SyntaxError]()},
+		"Append, a length":       {func() error { _, err := parser.Append(nil, "/ab"); return err }, reflect.TypeFor[*jsonpointer.ConstraintError]()},
+		"a pointer that reads":   {func() error { _, err := parser.Parse("/"); return err }, nil},
 	} {
 		if err := tc.err(); reflect.TypeOf(err) != tc.want {
 			t.Errorf("%s answers a %T, want %v", name, err, tc.want)
 		}
 	}
-	// A parser is made by a function, and its error is no error of a text.
-	if _, err := jsonpointer.NewParser(jsonpointer.ParserOptions{MinLength: new(-1)}); err == nil ||
+	// A format is made by a function, and its error is no error of a text.
+	if _, err := jsonpointer.NewFormat(jsonpointer.Options{MinLength: new(int64(-1))}); err == nil ||
 		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.SyntaxError]() ||
 		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.ConstraintError]() ||
 		reflect.TypeOf(err) == reflect.TypeFor[*jsonpointer.TokenError]() {
-		t.Errorf("NewParser answers a %T for options of no parser", err)
+		t.Errorf("NewFormat answers a %T for options of no format", err)
 	}
 }

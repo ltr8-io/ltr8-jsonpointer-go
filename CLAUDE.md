@@ -4,9 +4,10 @@ A Go package, `jsonpointer`, that reads and writes a JSON Pointer as RFC 6901 de
 text and in its URI fragment identifier, strictly, and holds a read to a length. It evaluates a
 pointer against no document.
 
-`scan.go` judges a text by the layers of the contract, and `parser.go` holds the options, the
-`Parser` and the reads. `write.go` makes a pointer of tokens and writes a fragment, `token.go`
-answers the questions of a token, and `errors.go` holds the refusals. It has one dependency,
+`scan.go` judges a text by the layers of the contract, over a `string` or a `[]byte` alike, and
+`format.go` holds the options, the `Format`, its reads and writes, and the two refusal interfaces.
+`write.go` makes a pointer of tokens and writes a fragment, `token.go` answers the questions of a
+token, and `errors.go` holds the library's errors. It has one dependency,
 ltr8-unicode-units, for the length in code points and the index of a fault of a pointer's UTF-8: the
 value is the standard library's `jsontext.Pointer`, and a text is a `string`. The package never
 hands a read to the host's: `jsontext.Pointer.IsValid` takes a text of any length, `AppendToken`
@@ -143,7 +144,11 @@ Each is easy to break silently; the test that holds it is named.
   (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never skips
   (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
   (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows nothing of
-  pointers, so that another port copies it.
+  pointers, so that another port copies it. Every case is asked of every read of `Standard` or
+  `StandardFragment` and of a format of its options: of the text, of a range of a larger text,
+  whose index counts from the larger text's start, and of a range of octets, by each read, its
+  quiet form, the fold and the check, and of the text as given and its write; a case of a value of
+  the format of the greatest length, by `Append` and `AppendTokens`.
 - **The reader fails what is wrong**: a planted wrong answer of each member a case can state,
   the last token of a list among them, and each fault of the suite's shape, fail it through the
   function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
@@ -173,10 +178,25 @@ Each is easy to break silently; the test that holds it is named.
 - **The defaults are 1,024 code points for a pointer and 8,192 for a fragment, and the upper
   bounds 8,192 and 65,536**, and one more is refused (`TestTheDefaultAndTheUpperBound`). A
   `MinLength` alone raises no maximum, and a 0 is a number that a caller sets (`TestAZeroIsSet`).
-- **Options that admit nothing make no parser**, each message compared whole, each rule broken
-  alone, for a pointer and for a fragment (`TestOptions`). The `Parser` beside the error is the
-  zero one, which panics where it reads, with a message that is compared (`TestOptions`,
-  `TestZeroValues`). A parser keeps none of the caller's pointers (`TestNothingOfTheCallerIsKept`).
+- **Options that admit nothing make no format**, each message compared whole, each rule broken
+  alone, for a pointer and for a fragment (`TestOptions`). The `*Format` beside the error is nil,
+  and the zero `Format` panics in every method, with a message that is compared (`TestOptions`,
+  `TestZeroValues`). A format keeps none of the caller's pointers (`TestNothingOfTheCallerIsKept`),
+  and one made again from its accessors reads and writes as it does
+  (`TestTheAccessorsMakeTheFormatAgain`).
+- **A caller's refusal is handed what the README says, and its error is returned unwrapped**: a
+  read's the very string it was given, the same memory, and the range, an index from the text's
+  start, and a length's count and bound; a write's the text it would write, no text for a length,
+  and nothing of a token but its position (`TestACallersRefusalIsHandedWhatItSays`,
+  `TestARefusalIsHandedTheVeryText`). No quiet read, check or successful call calls one
+  (`TestTheQuietReadsCallNoRefusal`), and one that answers nil panics
+  (`TestARefusalThatAnswersNilPanics`).
+- **The write rule**: what a format writes its read reads back as the same pointer, what its read
+  would refuse of the text the write would make the write refuses alike, and a refused write
+  leaves the destination as it was to its capacity (`TestTheWriteRule`). A length bound is the one
+  exception (`TestTheLengthIsTheWriteRulesOneException`).
+- **One read and one write of each shape for each type**, found by signature
+  (`tie/tie_test.go`).
 - **A token that is no UTF-8 is refused where a pointer is made**, for `ENCODING` with the place
   of the first such token and no index of a text, and nothing is written in its place
   (`TestTokensThatAreNoUTF8`, `TestEveryTokenOfTwoOctets`).
@@ -196,9 +216,14 @@ Each is easy to break silently; the test that holds it is named.
   allocates its error alone, over a text of any length and a fault at its last character
   (`TestNoReadAllocatesWhereItNeedNot`, `TestARefusalOverALongTextAllocatesItsErrorAlone`). `Valid`
   allocates nothing for a text refused for any reason (`TestValidOfARefusalAllocatesNothing`), and
-  the bytes a read makes are held, as well as the calls (`TestTheBytesThatAReadMakes`). `judge`
-  answers a constraint, a reason and an index, and only `read` makes the error.
-- **The writers have no limit** (`TestTheWritersHaveNoLimit`).
+  the bytes a read makes are held, as well as the calls (`TestTheBytesThatAReadMakes`). A write
+  into a buffer that holds it, a quiet read and a check allocate nothing, and a refusal through a
+  caller's refusal that answers a held error allocates nothing
+  (`TestNoReadAllocatesWhereItNeedNot`).
+  `judge` answers a constraint, a reason and an index, and only a refusal makes the error, and only
+  a caller's refusal counts or spells a text.
+- **`FromTokens`, `Child` and `Fragment` have no limit, and a format's write has the format's**
+  (`TestTheValueFunctionsHaveNoLimitAndTheWritesHaveTheFormats`).
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,
   `TestErrorsHoldNoText`). **No error holds the text** (`TestNoErrorHoldsTheText`). A refusal is
   the `*SyntaxError`, the `*ConstraintError` or the `*TokenError` itself, never wrapped
