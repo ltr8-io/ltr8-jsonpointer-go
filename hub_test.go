@@ -428,14 +428,24 @@ func optionsOf(c suiteCase) (options jsonpointer.Options, unholdable, negative b
 
 // A planting is a wrong answer of one kind, put by a test of the reader in place of what one entry
 // point of the port answered, so that the test sees the reader fail it: the contract's A reader's
-// own tests. The zero planting changes nothing, and only the tests of the reader set one.
-type planting struct{ entry, kind string }
+// own tests. Where it names a format, Standard or the format of the options, it is put only in what
+// that format answered. The zero planting changes nothing, and only the tests of the reader set
+// one.
+type planting struct{ entry, kind, format string }
 
 var planted planting
 
+// asking is the format the reader is asking, by the name its failures give it.
+var asking string
+
+// at says whether the planting is put in what the entry point answers now.
+func (p planting) at(entry string) bool {
+	return p.entry == entry && (p.format == "" || p.format == asking)
+}
+
 // refusalOf is what an entry point answered as its error, through the planting.
 func refusalOf(entry string, err error) error {
-	if planted.entry != entry {
+	if !planted.at(entry) {
 		return err
 	}
 	syntax, isSyntax := err.(*jsonpointer.SyntaxError)
@@ -475,7 +485,7 @@ func refusalOf(entry string, err error) error {
 
 // verdictOf is what a quiet read or a check answered, through the planting.
 func verdictOf(entry string, ok bool) bool {
-	if planted.entry == entry && (planted.kind == "refuse" && ok || planted.kind == "accept" && !ok) {
+	if planted.at(entry) && (planted.kind == "refuse" && ok || planted.kind == "accept" && !ok) {
 		return !ok
 	}
 	return ok
@@ -484,7 +494,7 @@ func verdictOf(entry string, ok bool) bool {
 // pointerOf is the pointer, or the text, that a read answered, through the planting: a value
 // changed where the read accepted, and one put beside a refusal where it refused.
 func pointerOf[T jsontext.Pointer | string](entry string, read T, accepted bool) T {
-	if planted.entry == entry && planted.kind == map[bool]string{true: "value", false: "beside"}[accepted] {
+	if planted.at(entry) && planted.kind == map[bool]string{true: "value", false: "beside"}[accepted] {
 		return read + "/planted"
 	}
 	return read
@@ -493,10 +503,15 @@ func pointerOf[T jsontext.Pointer | string](entry string, read T, accepted bool)
 // writtenOf is what a write answered, through the planting: the text it wrote, its refusal, and
 // what it did to the destination it was given.
 func writtenOf(entry string, dst, out []byte, err error) ([]byte, error) {
-	if planted.entry != entry {
+	if !planted.at(entry) {
 		return out, err
 	}
 	switch planted.kind {
+	case "grown":
+		// A refusal beside a text it did write, in a destination of its own.
+		if err != nil {
+			return append(dst[:len(dst):len(dst)], "/planted"...), err
+		}
 	case "text":
 		if err == nil {
 			out = append(out, 'x')
@@ -711,6 +726,7 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 		return false, negative, err
 	}
 	for by, f := range fs {
+		asking = by
 		if c.value != nil {
 			err = askValue(c, f)
 		} else {
@@ -976,12 +992,14 @@ func askAccepted(c suiteCase, options jsonpointer.Options) error {
 			if err != nil {
 				return err
 			}
+			asking = "the format of the options but " + broken
 			if err := askWrites(f, got, tokens, answer{index: -1, count: -1}, written); err != nil {
 				return fmt.Errorf("the format of the options but %s: %w", broken, err)
 			}
 		}
 	}
 	for by, f := range fs {
+		asking = by
 		if err := askWrites(f, got, tokens, a, written); err != nil {
 			return fmt.Errorf("%s: %w", by, err)
 		}

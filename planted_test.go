@@ -379,6 +379,9 @@ func TestAPlantedFaultOfTheSuiteFailsTheReader(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
+		"a skipped value's options gone, which write_options marks and nothing runs": func(t *testing.T, dir string) {
+			inCase(t, dir, "choice-lone-surrogates.pointer-value-first.2", `"options": {"max_length": 2}, `, ``)
+		},
 		"a value's options gone, which write_options marks": func(t *testing.T, dir string) {
 			inCase(t, dir, "choice-length-limit.pointer.write-as-written.6", `"options": {"max_length": 3}, `, ``)
 		},
@@ -463,6 +466,7 @@ func TestAPlantedAnswerOfThePortFailsTheReader(t *testing.T) {
 		"percent-utf8.well-formed.2", "writes.pointer-character.40", "writes.fragment-character.1",
 		"choice-length-limit.pointer.write-set.3", "choice-length-limit.fragment.write-as-written.6",
 		"choice-length-limit.pointer.write-as-written.6", "choice-length-limit.fragment.as-written.6",
+		"choice-length-limit.pointer.default.5",
 	}
 	chosen := slices.DeleteFunc(slices.Clone(cases), func(c suiteCase) bool { return !slices.Contains(ids, c.id) })
 	if len(chosen) != len(ids) {
@@ -474,10 +478,11 @@ func TestAPlantedAnswerOfThePortFailsTheReader(t *testing.T) {
 	refusals := []string{"refuse", "accept", "reason", "index", "constraint", "kind-reason", "kind-constraint",
 		"count", "bound"}
 	reads := append(slices.Clone(refusals), "value", "beside")
-	written := []string{"refuse", "accept", "constraint", "kind-constraint", "count", "bound", "text", "sink"}
+	written := []string{"refuse", "accept", "constraint", "kind-constraint", "count", "bound", "text", "sink",
+		"grown"}
 	verdicts := []string{"refuse", "accept"}
 	kinds := map[string][]string{
-		"AppendString": append(slices.Clone(refusals), "text", "sink"),
+		"AppendString": append(slices.Clone(refusals), "text", "sink", "grown"),
 		"Append":       written, "AppendTokens": written,
 		"Writable": verdicts, "WritableTokens": verdicts, "WritableString": verdicts,
 		"Valid": verdicts, "ValidRange": verdicts, "ValidBytes": verdicts,
@@ -491,17 +496,23 @@ func TestAPlantedAnswerOfThePortFailsTheReader(t *testing.T) {
 		kinds[entry] = append(slices.Clone(verdicts), "value", "beside")
 	}
 	t.Cleanup(func() { planted = planting{} })
-	for _, entry := range slices.Sorted(maps.Keys(kinds)) {
-		for _, kind := range kinds[entry] {
-			planted = planting{entry, kind}
-			res := judgeCases(chosen)
-			planted = planting{}
-			named := slices.ContainsFunc(res.failures, func(f string) bool {
-				return strings.Contains(f, " "+entry+" ") ||
-					strings.Contains(f, " "+entry+":")
-			})
-			if !named {
-				t.Errorf("a wrong %s of %s passed the reader: failures %v", kind, entry, res.failures)
+	// Each is planted in every format the reader asks, and then in Standard alone, which a case
+	// of no option is asked of beside the format of its options: so a reader that stopped asking
+	// Standard fails.
+	for _, format := range []string{"", "Standard"} {
+		for _, entry := range slices.Sorted(maps.Keys(kinds)) {
+			for _, kind := range kinds[entry] {
+				planted = planting{entry, kind, format}
+				res := judgeCases(chosen)
+				planted = planting{}
+				named := slices.ContainsFunc(res.failures, func(f string) bool {
+					return strings.Contains(f, format) && (strings.Contains(f, " "+entry+" ") ||
+						strings.Contains(f, " "+entry+":"))
+				})
+				if !named {
+					t.Errorf("a wrong %s of %s, in %q, passed the reader: failures %v", kind, entry, format,
+						res.failures)
+				}
 			}
 		}
 	}
