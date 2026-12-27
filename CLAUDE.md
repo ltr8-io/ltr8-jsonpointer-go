@@ -134,25 +134,40 @@ The standards' `docs/port-setup.md`, Go, Release, lists the rest.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the hub's suite runs and passes**, but the 122 of a lone surrogate
-  (`TestHub`). The port declares that it lacks `lone_surrogates`: its text is bytes, and a lone
-  surrogate has none; and `ENCODING`: its token is bytes, and a token to write holds none. The 16
-  cases of `ENCODING` hold a lone surrogate too, so they are among the 122, and the reader counts
-  each capability's cases and asserts both. It has `octets`, since a string holds any octets, and
-  runs those 522, and the 4 that state an option below 0. The counts are asserted, by family, by
-  format and in all, and against the hub's README; the suite is at its pin
+- **Every case of the hub's suite runs and passes**, but the 136 of a lone surrogate
+  (`TestHub`). The suite is of version 3 of the case format, which `suite_test.go` reads. The port
+  declares that it lacks `lone_surrogates`: its text is bytes, and a lone surrogate has none; and
+  `LONE_SURROGATE`: its token is bytes, and holds none, so it has no value that a write refuses
+  for it. The 30 cases of `LONE_SURROGATE` hold a lone surrogate too, so they are among the 136,
+  and the reader counts each capability's cases, those it marks and those it runs, and asserts
+  them. It declares no capability of an answer: it runs the 522 of `octets`, the `value` cases
+  under options that `write_options` marks, the refused writes that `write_reasons` marks, and
+  compares the count of each refusal for a length that `count` marks, and the bound of every
+  refusal for a length, the option as the case sets it or its default. It runs the 4 that state
+  an option below 0. The counts are asserted, by family, by format and in all, and against the
+  hub's README, its capabilities and its writer's reasons among them; the suite is at its pin
   (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never skips
   (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
   (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows nothing of
-  pointers, so that another port copies it. Every case is asked of every read of `Standard` or
-  `StandardFragment` and of a format of its options: of the text, of a range of a larger text,
-  whose index counts from the larger text's start, and of a range of octets, by each read, its
-  quiet form, the fold and the check, and of the text as given and its write; a case of a value of
-  the format of the greatest length, by `Append` and `AppendTokens`.
+  pointers, so that another port copies it. Every case is asked of every read and write of
+  `Standard` or `StandardFragment` where it holds no option, and of the format of its options: of
+  the text, of a range of a larger text, whose index counts from the larger text's start, and of
+  a range of octets, by each read, its quiet form, the fold and the check, and of the text as given
+  and its write and check; a value read, and a case of a value, by `Append` and `AppendTokens` and
+  their checks, of the format the case is asked of, each into a destination whose spare capacity a
+  refused write must leave as it was. A fragment's spelling that breaks a length the read kept
+  (`choice-length-limit.fragment.as-written.6` and `.7`) is refused for it, with the code points of
+  `written` as its count, and written by the format of the options but that one. `string(pointer)`
+  and `Fragment(pointer)` are no write the suite asks.
 - **The reader fails what is wrong**: a planted wrong answer of each member a case can state,
-  the last token of a list among them, and each fault of the suite's shape, fail it through the
-  function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
-  `TestAPlantedFaultOfTheSuiteFailsTheReader`).
+  the last token of a list among them, each tally, and each fault of the suite's shape, fail it
+  through `runHub`, the function `TestHub` runs (`TestAPlantedWrongAnswerFailsTheReader`,
+  `TestAPlantedFaultOfTheSuiteFailsTheReader`). And a wrong answer of the port of each kind the
+  contract names, put in place of what one entry point answered, fails it at that entry point, for
+  every entry point that gives the kind (`TestAPlantedAnswerOfThePortFailsTheReader`): a verdict
+  each way, the reason, the index, the constraint, the kind each way, the count, the bound, the
+  value read or one beside a refusal, the text written, the check of a write each way, and a
+  refused write that writes into its destination's spare capacity.
 - **A text is read strictly, by this package**, by RFC 6901 section 3 and RFC 3986 section 3.5,
   and never by the host's reads. It is held to a second reading apart from the library: its own
   decoder of UTF-8 from Table 3-7, regular expressions of the grammars, its own percent-decoding

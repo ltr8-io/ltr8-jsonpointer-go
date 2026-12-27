@@ -20,16 +20,18 @@ import (
 // This file reads the conformance suite of an ltr8 hub, by the contract its
 // conformance/cases/README.md states, and knows nothing of pointers. hub_test.go asks the cases.
 
-const suiteVersion = "2"
+const suiteVersion = "3"
 
 // A suiteFormat is what a hub's README lists for one of its formats.
 type suiteFormat struct {
-	options     []string
-	reasons     []string
-	constraints []string // Those of an option or a rule.
-	defaults    []string // Of the constraints, those that hold where the case does not set them.
-	indexed     bool     // Whether every reason names an index where a text is read.
-	writes      bool     // Whether the format writes: an accepted case holds written, and a value is asked.
+	options       []string
+	reasons       []string // Of a read.
+	writerReasons []string // A write's alone: the README's table of the writer's reasons.
+	constraints   []string // Those of an option or a rule.
+	lengths       []string // Of the constraints, those that bound a length, beside which a count is.
+	defaults      []string // Of the constraints, those that hold where the case does not set them.
+	indexed       bool     // Whether every reason names an index where a text is read.
+	writes        bool     // Whether the format writes: an accepted case holds written, and a value is asked.
 }
 
 type suiteCase struct {
@@ -55,6 +57,7 @@ type suiteCase struct {
 	reason        string
 	index         int // In bytes of the text. -1 where the case states none.
 	constraint    string
+	count         int64 // The count beside a refusal for a length, in code points. -1 where there is none.
 	refusesOption bool
 }
 
@@ -181,7 +184,7 @@ func object(raw json.RawMessage, required, optional []string) (map[string]json.R
 var caseName = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*$`)
 
 func readCase(raw json.RawMessage, family string, formats map[string]suiteFormat) (suiteCase, error) {
-	c := suiteCase{index: -1}
+	c := suiteCase{index: -1, count: -1}
 	members, err := object(raw, []string{"id", "format"},
 		[]string{"options", "input", "octets", "value", "refused", "accepted", "written"})
 	if err != nil {
@@ -270,7 +273,7 @@ func readCase(raw json.RawMessage, family string, formats map[string]suiteFormat
 }
 
 func (c *suiteCase) readRefusal(raw json.RawMessage, format suiteFormat, points []rune, ofPoints bool) error {
-	members, err := object(raw, nil, []string{"reason", "index", "constraint", "options"})
+	members, err := object(raw, nil, []string{"reason", "index", "constraint", "count", "options"})
 	if err != nil {
 		return err
 	}
@@ -286,19 +289,44 @@ func (c *suiteCase) readRefusal(raw json.RawMessage, format suiteFormat, points 
 			return err
 		}
 		_, set := c.options[c.constraint]
-		if len(members) != 1 || !slices.Contains(format.constraints, c.constraint) ||
+		if _, ok := members["reason"]; ok || members["index"] != nil || !slices.Contains(format.constraints, c.constraint) ||
 			!set && !slices.Contains(format.defaults, c.constraint) {
 			return fmt.Errorf("a constraint %q that does not hold here", c.constraint)
 		}
+		count, hasCount := members["count"]
+		isLength := slices.Contains(format.lengths, c.constraint)
+		if hasCount != isLength {
+			return fmt.Errorf("a count beside %q, which bounds no length, or a refusal for a length without one",
+				c.constraint)
+		}
+		if hasCount {
+			if err := json.Unmarshal(count, &c.count); err != nil || c.count < 0 {
+				return fmt.Errorf("a count that is no integer of 0 or more: %s", count)
+			}
+		}
 		return nil
+	}
+	if _, ok := members["count"]; ok {
+		return errors.New("a count beside a refusal that is not for a length")
 	}
 	if err := json.Unmarshal(members["reason"], &c.reason); err != nil {
 		return err
 	}
-	if !slices.Contains(format.reasons, c.reason) {
+	ofRead := slices.Contains(format.reasons, c.reason)
+	ofWriter := slices.Contains(format.writerReasons, c.reason)
+	switch {
+	case !ofRead && !ofWriter:
 		return fmt.Errorf("a reason %q, which the hub does not list for the format", c.reason)
+	case !ofRead && c.hasText:
+		return fmt.Errorf("a writer's reason %q beside a text read", c.reason)
 	}
 	raw, ok := members["index"]
+	if c.value != nil {
+		if ok {
+			return errors.New("an index beside the refusal of a value, which has no position")
+		}
+		return nil
+	}
 	if !ok {
 		if format.indexed && c.hasText {
 			return errors.New("a reason of a text that names no index")

@@ -3,7 +3,6 @@ package jsonpointer_test
 import (
 	"regexp"
 	"strings"
-	"testing"
 )
 
 // listedLimits are the refusals that the hub's README lists under "The limits". This library has
@@ -28,7 +27,7 @@ func listedLimits(readme string) []string {
 	return limits
 }
 
-func assertNoLimits(t *testing.T, readme string) {
+func assertNoLimits(t reporter, readme string) {
 	t.Helper()
 	if limits := listedLimits(readme); len(limits) != 0 {
 		t.Errorf("the hub lists the limits %v, and the port has no limit kind mapped for them", limits)
