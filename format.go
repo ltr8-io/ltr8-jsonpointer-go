@@ -241,12 +241,13 @@ func (f *Format) bound(c Constraint) int64 {
 	return f.max
 }
 
-// refuseRead makes the error of a read refused. The library's own is made with nothing counted and
-// nothing copied.
+// refuseRead makes the error of a read refused. The library's own is made with nothing copied, and
+// the text is counted only for a refusal of its length.
 func refuseRead[T text](f *Format, text T, from, to int, j judged) error {
 	if f.read == nil {
 		if j.constraint != "" {
-			return &ConstraintError{Constraint: j.constraint, Bound: f.bound(j.constraint)}
+			return &ConstraintError{Constraint: j.constraint, Count: codePoints(text[from:to]),
+				Bound: f.bound(j.constraint)}
 		}
 		return &SyntaxError{Reason: j.reason, Index: from + j.index}
 	}
@@ -542,18 +543,18 @@ func (f *Format) judgeWrite(text string) judged {
 }
 
 func (f *Format) refuseWrite(text string, j judged) error {
-	if f.write == nil {
-		if j.constraint != "" {
-			return &ConstraintError{Constraint: j.constraint, Bound: f.bound(j.constraint)}
-		}
-		return &SyntaxError{Reason: j.reason, Index: j.index}
-	}
 	if j.constraint != "" {
 		count := codePoints(text)
 		if f.fragment {
 			count = int64(len(text)) + 2*encodedOctets(text)
 		}
+		if f.write == nil {
+			return &ConstraintError{Constraint: j.constraint, Count: count, Bound: f.bound(j.constraint)}
+		}
 		return answered(f.write.Length(f, j.constraint, count, f.bound(j.constraint)), "WriteRefusal", "Length")
+	}
+	if f.write == nil {
+		return &SyntaxError{Reason: j.reason, Index: j.index}
 	}
 	spelled := text
 	if f.fragment {
@@ -631,7 +632,7 @@ func (f *Format) AppendTokens(dst []byte, tokens []string) ([]byte, error) {
 	}
 	if c := f.lengthBroken(length); c != "" {
 		if f.write == nil {
-			return dst, &ConstraintError{Constraint: c, Bound: f.bound(c)}
+			return dst, &ConstraintError{Constraint: c, Count: length, Bound: f.bound(c)}
 		}
 		return dst, answered(f.write.Length(f, c, length, f.bound(c)), "WriteRefusal", "Length")
 	}
@@ -675,7 +676,8 @@ func (f *Format) AppendString(dst []byte, text string) ([]byte, error) {
 	}
 	if f.write == nil {
 		if j.constraint != "" {
-			return dst, &ConstraintError{Constraint: j.constraint, Bound: f.bound(j.constraint)}
+			return dst, &ConstraintError{Constraint: j.constraint, Count: codePoints(text),
+				Bound: f.bound(j.constraint)}
 		}
 		return dst, &SyntaxError{Reason: j.reason, Index: j.index}
 	}

@@ -37,15 +37,16 @@ func guardedText(t *testing.T, n int) string {
 // in bytes is over it whatever its bytes are, and one of fewer than a least is under it. Every text
 // here is of memory that faults, so a scan before the judgement, or a count that reads the text, is
 // a failed test and no crash. A text between the two sizes is counted as far as it needs, and the
-// units library's own tests hold that. Each is refused as the length says, for each entry point,
-// in both forms, at the default, below a least and past a maximum that a caller sets and past the
-// upper bound.
+// units library's own tests hold that. Each is refused as the length says, by the quiet read and
+// the check, in both forms, at the default, below a least and past a maximum that a caller sets and
+// past the upper bound. A read that makes an error counts the text whole, since the error holds the
+// count: TestALengthRefusalHoldsTheCount.
 func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 	debug.SetPanicOnFault(true)
 	t.Cleanup(func() { debug.SetPanicOnFault(false) })
 	type entry struct {
 		name  string
-		parse func(string) (string, error)
+		parse func(string) (string, bool)
 		valid func(string) bool
 	}
 	parserOf := func(fragment bool, min, max *int64) *jsonpointer.Format {
@@ -88,14 +89,14 @@ func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 			}
 			parser := parserOf(tc.fragment, tc.min, tc.max)
 			entries := []entry{
-				{"Format.Parse", func(s string) (string, error) { p, err := parser.Parse(s); return string(p), err }, parser.Valid},
+				{"Format.TryParse", func(s string) (string, bool) { p, ok := parser.TryParse(s); return string(p), ok }, parser.Valid},
 			}
 			if tc.min == nil && tc.max == nil {
-				parse, valid := jsonpointer.Standard.Parse, jsonpointer.Standard.Valid
+				parse, valid := jsonpointer.Standard.TryParse, jsonpointer.Standard.Valid
 				if tc.fragment {
-					parse, valid = jsonpointer.StandardFragment.Parse, jsonpointer.StandardFragment.Valid
+					parse, valid = jsonpointer.StandardFragment.TryParse, jsonpointer.StandardFragment.Valid
 				}
-				entries = append(entries, entry{"the function", func(s string) (string, error) { p, err := parse(s); return string(p), err }, valid})
+				entries = append(entries, entry{"the standard format", func(s string) (string, bool) { p, ok := parse(s); return string(p), ok }, valid})
 			}
 			for _, e := range entries {
 				func() {
@@ -104,9 +105,8 @@ func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 							t.Errorf("%s: the text was read: %v", e.name, r)
 						}
 					}()
-					got, err := e.parse(text)
-					if refusal, ok := err.(*jsonpointer.ConstraintError); !ok || refusal.Constraint != tc.constraint || got != "" {
-						t.Errorf("%s: %q, %v, want a refusal by %s", e.name, got, err, tc.constraint)
+					if got, ok := e.parse(text); ok || got != "" {
+						t.Errorf("%s: %q, %v, want a refusal by %s", e.name, got, ok, tc.constraint)
 					}
 					if e.valid(text) {
 						t.Errorf("%s: Valid", e.name)

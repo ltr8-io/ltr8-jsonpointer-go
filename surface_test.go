@@ -21,7 +21,7 @@ import (
 // after 1.0.0 cannot be taken away. A name added here is added to the hub's docs/surface.md too.
 var wantSurface = []string{
 	"ArrayIndex", "Child", "Constraint", "ConstraintError", "ConstraintError.Bound",
-	"ConstraintError.Constraint", "ConstraintError.Error", "ConstraintMaxLength", "ConstraintMinLength",
+	"ConstraintError.Constraint", "ConstraintError.Count", "ConstraintError.Error", "ConstraintMaxLength", "ConstraintMinLength",
 	"Form", "FormFragment", "FormText", "Format", "Format.Append", "Format.AppendString",
 	"Format.AppendTokens", "Format.Form", "Format.MaxLength", "Format.MinLength", "Format.Parse",
 	"Format.ParseBytes", "Format.ParseRange", "Format.ParseString", "Format.ParseStringBytes",
@@ -295,7 +295,8 @@ func TestTheKindOfEachName(t *testing.T) {
 		{reflect.TypeFor[jsonpointer.SyntaxError](), []field{
 			{"Reason", reflect.TypeFor[jsonpointer.Reason]()}, {"Index", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[jsonpointer.ConstraintError](), []field{
-			{"Constraint", reflect.TypeFor[jsonpointer.Constraint]()}, {"Bound", reflect.TypeFor[int64]()}}},
+			{"Constraint", reflect.TypeFor[jsonpointer.Constraint]()}, {"Count", reflect.TypeFor[int64]()},
+			{"Bound", reflect.TypeFor[int64]()}}},
 		{reflect.TypeFor[jsonpointer.TokenError](), []field{
 			{"Reason", reflect.TypeFor[jsonpointer.TokenReason]()}, {"Token", reflect.TypeFor[int]()}}},
 		{reflect.TypeFor[jsonpointer.Options](), []field{

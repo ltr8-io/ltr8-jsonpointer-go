@@ -284,8 +284,10 @@ Unicode Standard): a text of 1,023 characters of four octets after a `/` is a po
 is read, and one of 1,024 is refused. A caller raises the maximum to at most 8 times it, 8,192 and
 65,536, with a format made from options. The length is judged first, by ltr8-unicode-units, and
 reads no more of the text than the answer needs: a text of more than four times the maximum in
-bytes, or of fewer bytes than a minimum, is refused unread, and one of up to the maximum in bytes is
-within it unread. Whatever else is wrong with a text, it is refused for its length first.
+bytes, or of fewer bytes than a minimum, is judged unread, and one of up to the maximum in bytes is
+within it unread. `Valid`, the quiet reads and the checks of a write stop there. A read or a write
+that makes an error counts the text whole, since the error holds the count. Whatever else is wrong
+with a text, it is refused for its length first.
 
 ```go
 format, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(8192))})
@@ -305,11 +307,13 @@ fmt.Println(err)
 // jsonpointer: MaxLength is 8193, above 8192
 ```
 
-A text past the maximum is refused with a `*ConstraintError`, which names the option, `MinLength`
-or `MaxLength`, and holds the figure the text was held to as `Bound`, an `int64` in code points, and
-no index. Either refusal is a `ParserError`, an interface that `*SyntaxError` and `*ConstraintError`
-alone implement, so `errors.As` finds either by it and a type switch over one has a `default`: a
-later version may add a kind.
+A text past the maximum is refused with a `*ConstraintError`, which names the option, `MinLength` or
+`MaxLength`, and holds the text's length as `Count` and the figure the text was held to as `Bound`,
+each an `int64` in code points, and no index. A write's `Count` is of the text it would have
+written: a fragment as it is spelt, so `/😀` written as a fragment counts 13. Either refusal is a
+`ParserError`, an interface that `*SyntaxError` and `*ConstraintError` alone implement, so
+`errors.As` finds either by it and a type switch over one has a `default`: a later version may add a
+kind.
 
 ### Options
 
@@ -414,9 +418,9 @@ The largest texts that the options admit:
 | the same, of characters cut at the end | 8,192 octets | 22 us | 48 B in two allocations |
 | a fragment refused at its last character, `ESCAPE` or `ENCODING` | 65,536 octets | 115 us | the 24 B of the error |
 | a fragment refused at its last character, `CHARACTER` or `PERCENT` | 65,536 octets | 31 us | the 24 B of the error |
-| a pointer of 8,193 octets refused for its length | 8,193 octets, ASCII | 4.6 us | the 24 B of the error |
-| a fragment of 65,537 octets refused for its length | 65,537 octets | 36 us | the 24 B of the error |
-| a text of more than four times the maximum in octets, refused for its length | any | 7 to 8 ns | the 24 B of the error |
+| a pointer of 8,193 octets refused for its length | 8,193 octets, ASCII | 4.6 us | the 32 B of the error |
+| a fragment of 65,537 octets refused for its length | 65,537 octets | 36 us | the 32 B of the error |
+| a text of more than four times the maximum in octets, refused for its length | any | its count, about 0.75 ns an octet; 7 to 8 ns by `Valid` and `TryParse` | the 32 B of the error |
 | `ParseBytes` of a pointer | 8,192 octets | | the pointer's 8,192 B, once |
 | a refusal through a caller's refusal that answers a held error | any | | none, but the string of a read of octets |
 | `Append`, `AppendTokens` and `AppendString`, into a buffer that holds what they write | 8,192 octets, and its fragment | | none |

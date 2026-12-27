@@ -68,11 +68,16 @@ const (
 )
 
 // A ConstraintError is the refusal of a text for its length, judged before its form is, so the text
-// may be a pointer or not, or of a write whose text would break it. The count reads no more of the
-// text than the answer needs. It holds nothing of the text, and its message quotes none of it.
+// may be a pointer or not, or of a write whose text would break it. The judgement reads no more of
+// the text than the answer needs, and the text is counted whole only once it is refused. It holds
+// nothing of the text but its length, and its message quotes none of it.
 type ConstraintError struct {
 	// Constraint is the option that the length breaks.
 	Constraint Constraint
+	// Count is the length of the text in code points: of the text read, or of the text a write
+	// would have written, a fragment as it is spelt, so "%C3%A9" counts six. -1 says that the error
+	// states none. A caller that builds the error sets Count, since Go's zero value is 0.
+	Count int64
 	// Bound is the MinLength or the MaxLength that the text was held to, in code points. It is a
 	// figure of the option and nothing of the text. A bound of 0 is a real one, and -1 says that
 	// the error states none. A caller that builds the error sets Bound, since Go's zero value is 0.

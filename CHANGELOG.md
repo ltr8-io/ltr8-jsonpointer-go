@@ -40,13 +40,19 @@ What it gains:
   text written, `Length` no text, and `Unwritable` the reason and the token's position. A nil one
   is the library's errors. A refusal that answers a nil error panics.
 - `TokenReason`, the reason of a `*TokenError`, of its one member `TokenReasonEncoding`.
+- `ConstraintError.Count`, the text's length in code points, of a read or of the text a write
+  would have written, beside its `Bound`. A read that refuses a text for its length counts it whole
+  to make the error; `Valid`, the quiet reads and the checks count no more than the judgement
+  needs.
 
 What it must change:
 
 - Each removed call becomes a call on a format, and the README's table, From 1.0.0, gives the one
   for each. `new(8192)` of an option becomes `new(int64(8192))`. The format beside an error of
   `NewFormat` is nil, where the `Parser` beside one was the zero one.
-- `ConstraintError.Bound` is an `int64`, and was an `int`. Its error is 24 bytes, and was 16.
+- `ConstraintError.Bound` is an `int64`, and was an `int`. The error is 32 bytes, and was 16. A
+  text far past the maximum, which 1.0.0 refused in a few nanoseconds unread, is counted whole for
+  the error's `Count`.
 - `TokenError.Reason` is a `TokenReason`, and was a `Reason`: a token that has no text is no fault
   of a text. Its text is `ENCODING`, as it was.
 - A format's write is held to the format's `MinLength` and `MaxLength`, as its read is:

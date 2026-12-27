@@ -171,7 +171,7 @@ Each is easy to break silently; the test that holds it is named.
 - **The length counts code points as the text is written, and is judged first**, by
   ltr8-unicode-units, which reads nothing of a text that its size settles: more than four times the
   maximum in bytes, or fewer than a minimum. The test maps memory that faults for every byte of
-  such a text, so a scan before the judgement is a failed test and no crash
+  such a text, so a scan by `Valid` or `TryParse` is a failed test and no crash
   (`TestNoTextThatTheOptionsRefuseIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`,
   `TestTheLengthIsOfCodePointsAsWritten`). It is built for darwin and linux, and holds `unsafe`,
   which no other file may.
@@ -220,8 +220,9 @@ Each is easy to break silently; the test that holds it is named.
   into a buffer that holds it, a quiet read and a check allocate nothing, and a refusal through a
   caller's refusal that answers a held error allocates nothing
   (`TestNoReadAllocatesWhereItNeedNot`).
-  `judge` answers a constraint, a reason and an index, and only a refusal makes the error, and only
-  a caller's refusal counts or spells a text.
+  `judge` answers a constraint, a reason and an index, and only a refusal makes the error. A
+  refusal of a length counts the text whole, since the error and a caller's refusal hold the count
+  (`TestALengthRefusalHoldsTheCount`), and only a caller's refusal spells a text.
 - **`FromTokens`, `Child` and `Fragment` have no limit, and a format's write has the format's**
   (`TestTheValueFunctionsHaveNoLimitAndTheWritesHaveTheFormats`).
 - **A message is compared whole**, and quotes none of the text (`TestMessages`,

@@ -322,3 +322,76 @@ func TestTheLengthIsTheWriteRulesOneException(t *testing.T) {
 		t.Errorf("AppendString: %q, %v", out, err)
 	}
 }
+
+// The library's own refusal of a length holds the text's count in code points beside the bound, of
+// a read and of a write, whatever its size: a character beyond U+FFFF counts one, where it is four
+// octets and two UTF-16 units, and a fragment counts as it is spelt, so "%F0%9F%98%80" counts 12. A
+// text past four times the maximum in octets, refused unread by the judgement, is counted whole.
+func TestALengthRefusalHoldsTheCount(t *testing.T) {
+	astral := "\U0001F600"
+	short, err := jsonpointer.NewFormat(jsonpointer.Options{MinLength: new(int64(8))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fragments, err := jsonpointer.NewFormat(jsonpointer.Options{Form: jsonpointer.FormFragment,
+		MaxLength: new(int64(16))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := "/" + strings.Repeat(astral, 1024)
+	huge := "/" + strings.Repeat("a", 5000)
+	for _, tc := range []struct {
+		name         string
+		call         func() error
+		constraint   jsonpointer.Constraint
+		count, bound int64
+	}{
+		{"a read past the maximum, of characters beyond U+FFFF", func() error {
+			_, err := jsonpointer.Standard.Parse(long)
+			return err
+		}, jsonpointer.ConstraintMaxLength, 1025, 1024},
+		{"a read of a range", func() error {
+			_, err := jsonpointer.Standard.ParseRange("x"+long+"x", 1, 1+len(long))
+			return err
+		}, jsonpointer.ConstraintMaxLength, 1025, 1024},
+		{"a read of octets", func() error {
+			_, err := jsonpointer.Standard.ParseBytes([]byte(long), 0, len(long))
+			return err
+		}, jsonpointer.ConstraintMaxLength, 1025, 1024},
+		{"a read refused unread", func() error {
+			_, err := jsonpointer.Standard.Parse(huge)
+			return err
+		}, jsonpointer.ConstraintMaxLength, 5001, 1024},
+		{"a read below the least", func() error {
+			_, err := short.Parse("/" + astral + astral)
+			return err
+		}, jsonpointer.ConstraintMinLength, 3, 8},
+		{"a fold", func() error {
+			_, err := jsonpointer.ParseValue(jsonpointer.Standard, long, 0,
+				func(n int, _ string) int { return n + 1 })
+			return err
+		}, jsonpointer.ConstraintMaxLength, 1025, 1024},
+		{"a write of a pointer", func() error {
+			_, err := jsonpointer.Standard.Append(nil, jsontext.Pointer(long))
+			return err
+		}, jsonpointer.ConstraintMaxLength, 1025, 1024},
+		{"a write of a fragment, as it is spelt", func() error {
+			_, err := fragments.Append(nil, jsontext.Pointer("/"+astral+astral))
+			return err
+		}, jsonpointer.ConstraintMaxLength, 25, 16},
+		{"a write of tokens", func() error {
+			_, err := fragments.AppendTokens(nil, []string{astral, "abc"})
+			return err
+		}, jsonpointer.ConstraintMaxLength, 17, 16},
+		{"a write of a text", func() error {
+			_, err := short.AppendString(nil, "/"+astral)
+			return err
+		}, jsonpointer.ConstraintMinLength, 2, 8},
+	} {
+		err := tc.call()
+		refusal, ok := err.(*jsonpointer.ConstraintError)
+		if !ok || refusal.Constraint != tc.constraint || refusal.Count != tc.count || refusal.Bound != tc.bound {
+			t.Errorf("%s: %#v, want %s of count %d and bound %d", tc.name, err, tc.constraint, tc.count, tc.bound)
+		}
+	}
+}
