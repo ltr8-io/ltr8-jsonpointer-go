@@ -86,8 +86,9 @@ fmt.Println(ok)
 
 A read of octets judges them where they are, and copies them once into the pointer it answers: a
 `string` holds any octets, and the read of a pointer's octets is the read of its text. The quiet
-reads and the checks make no error and call no refusal. A range out of the text panics, as
-`text[from:to]` does.
+reads and the checks make no error and call no refusal. A range out of the text panics, with the
+library's message: `from` below 0, `to` below `from`, or `to` past `len(text)`. Of a `[]byte`, the
+length is the text, whatever the slice's capacity: no read reaches an octet past it.
 
 The reads by a value function are functions of the package, since a method of Go 1.26 cannot take a
 type parameter. The function is handed each reference token in order, decoded, from the start value
@@ -348,13 +349,13 @@ was read or written, then the format that refused, then why:
 | `WriteRefusal.Length(f, constraint, count, bound)` | every write whose text is outside the lengths | no text: the count of the text it would write, and the bound | states the length and the bound |
 | `WriteRefusal.Unwritable(f, reason, token)` | `AppendTokens` of a token that is no UTF-8 | nothing of the value: the reason and the token's position | says which token has no text; the caller holds the value |
 
-A read of octets hands its refusal the whole array as a new string, made for the call alone, whose
-every byte is the array's, so that an index into it is one into the array. A method is called only
-where a read or a write refuses: never by a `TryParse`, a check, or a read or a write that succeeds.
-Each answers an error and never a value; a nil error panics. The library's own errors are what a
-format of a nil refusal returns, and a caller that answers some kinds itself makes the library's for
-the rest, `&jsonpointer.SyntaxError{Reason: reason, Index: index}`, since their fields are
-exported.
+A read of octets hands its refusal the array up to the range's end as a new string, made for the
+call alone, whose every byte is the array's, so that an index into it is one into the array. A
+method is called only where a read or a write refuses: never by a `TryParse`, a check, or a read or
+a write that succeeds. Each answers an error and never a value; a nil error panics. The library's
+own errors are what a format of a nil refusal returns, and a caller that answers some kinds itself
+makes the library's for the rest, `&jsonpointer.SyntaxError{Reason: reason, Index: index}`, since
+their fields are exported.
 
 ```go
 format, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(8)),
@@ -420,9 +421,13 @@ The largest texts that the options admit:
 | a fragment refused at its last character, `CHARACTER` or `PERCENT` | 65,536 octets | 31 us | the 24 B of the error |
 | a pointer of 8,193 octets refused for its length | 8,193 octets, ASCII | 4.6 us | the 32 B of the error |
 | a fragment of 65,537 octets refused for its length | 65,537 octets | 36 us | the 32 B of the error |
-| a text of more than four times the maximum in octets, refused for its length | any | its count, about 0.75 ns an octet; 7 to 8 ns by `Valid` and `TryParse` | the 32 B of the error |
+| a text of more than four times the maximum in octets, refused for its length, ASCII | 1,000,000 octets | 235 us, 0.24 ns an octet, its count | the 32 B of the error |
+| the same, of characters of 2 to 4 octets (`é`, `€`, `😀`) | 1,000,000 octets | 0.67 to 1.7 ms, 0.67 to 1.7 ns an octet | the 32 B of the error |
+| the same, of ill-formed octets (`FF`, `E2 82`) | 1,000,000 octets | 1.6 to 3.3 ms, 1.6 to 3.3 ns an octet | the 32 B of the error |
+| the same, by `Valid`, `TryParse` and the other quiet reads | any | 7 to 13 ns, unread | none |
 | `ParseBytes` of a pointer | 8,192 octets | | the pointer's 8,192 B, once |
-| a refusal through a caller's refusal that answers a held error | any | | none, but the string of a read of octets |
+| `ParseValueBytes` | any | | one string of the range's octets, of which every token is a slice, and a string for each token that holds an escape |
+| a refusal through a caller's refusal that answers a held error | any | | none, but the string of a read of octets, of the array to the range's end |
 | `Append`, `AppendTokens` and `AppendString`, into a buffer that holds what they write | 8,192 octets, and its fragment | | none |
 | a refused write | any | | the error alone; no text is made but for a caller's refusal |
 

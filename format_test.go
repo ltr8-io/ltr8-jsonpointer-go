@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -77,8 +78,9 @@ func TestACallersRefusalIsHandedWhatItSays(t *testing.T) {
 			`read Syntax "/a~2" 0 4 0 ESCAPE 2`},
 		{"ParseRange", func() error { _, err := pointers.ParseRange("xx/a~2yy", 2, 6); return err }, p,
 			`read Syntax "xx/a~2yy" 2 6 0 ESCAPE 4`},
+		// A read of octets hands the array to the range's end, and no further.
 		{"ParseBytes", func() error { _, err := pointers.ParseBytes([]byte("xx/a~2yy"), 2, 6); return err }, p,
-			`read Syntax "xx/a~2yy" 2 6 0 ESCAPE 4`},
+			`read Syntax "xx/a~2" 2 6 0 ESCAPE 4`},
 		{"ParseString, a length", func() error { _, err := pointers.ParseString("/\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"); return err }, p,
 			`read Length "/éééééé" 0 13 0 MaxLength 7 6`},
 		{"ParseStringRange, a length", func() error { _, err := pointers.ParseStringRange("ab/cd", 2, 3); return err }, p,
@@ -392,6 +394,111 @@ func TestALengthRefusalHoldsTheCount(t *testing.T) {
 		refusal, ok := err.(*jsonpointer.ConstraintError)
 		if !ok || refusal.Constraint != tc.constraint || refusal.Count != tc.count || refusal.Bound != tc.bound {
 			t.Errorf("%s: %#v, want %s of count %d and bound %d", tc.name, err, tc.constraint, tc.count, tc.bound)
+		}
+	}
+}
+
+// A range out of the text panics with the library's message, before any octet is read, in every
+// form of every read. Of a []byte the text is len(b) long whatever its capacity: a slice with spare
+// capacity that holds more text past its length is never read past it.
+func TestARangeOutOfTheTextPanics(t *testing.T) {
+	backing := []byte("/a/b~0/octets-the-caller-never-passed")
+	b := backing[:4]
+	s := "/a/b"
+	fold := func(n int, _ string) int { return n + 1 }
+	for _, f := range []*jsonpointer.Format{jsonpointer.Standard, jsonpointer.StandardFragment} {
+		for _, r := range []struct{ from, to int }{{0, 8}, {0, cap(b)}, {2, 5}, {-1, 2}, {3, 2}} {
+			want := "jsonpointer: the range [" + strconv.Itoa(r.from) + ":" + strconv.Itoa(r.to) +
+				"] is out of a text of 4 bytes"
+			for name, call := range map[string]func() any{
+				"ParseBytes":          func() any { p, err := f.ParseBytes(b, r.from, r.to); return fmt.Sprint(p, err) },
+				"TryParseBytes":       func() any { p, ok := f.TryParseBytes(b, r.from, r.to); return fmt.Sprint(p, ok) },
+				"ParseStringBytes":    func() any { p, err := f.ParseStringBytes(b, r.from, r.to); return fmt.Sprint(p, err) },
+				"TryParseStringBytes": func() any { p, ok := f.TryParseStringBytes(b, r.from, r.to); return fmt.Sprint(p, ok) },
+				"ValidBytes":          func() any { return f.ValidBytes(b, r.from, r.to) },
+				"ParseValueBytes": func() any {
+					n, err := jsonpointer.ParseValueBytes(f, b, r.from, r.to, 0, fold)
+					return fmt.Sprint(n, err)
+				},
+				"TryParseValueBytes": func() any {
+					n, ok := jsonpointer.TryParseValueBytes(f, b, r.from, r.to, 0, fold)
+					return fmt.Sprint(n, ok)
+				},
+				"ParseRange":          func() any { p, err := f.ParseRange(s, r.from, r.to); return fmt.Sprint(p, err) },
+				"TryParseRange":       func() any { p, ok := f.TryParseRange(s, r.from, r.to); return fmt.Sprint(p, ok) },
+				"ParseStringRange":    func() any { p, err := f.ParseStringRange(s, r.from, r.to); return fmt.Sprint(p, err) },
+				"TryParseStringRange": func() any { p, ok := f.TryParseStringRange(s, r.from, r.to); return fmt.Sprint(p, ok) },
+				"ValidRange":          func() any { return f.ValidRange(s, r.from, r.to) },
+				"ParseValueRange": func() any {
+					n, err := jsonpointer.ParseValueRange(f, s, r.from, r.to, 0, fold)
+					return fmt.Sprint(n, err)
+				},
+				"TryParseValueRange": func() any {
+					n, ok := jsonpointer.TryParseValueRange(f, s, r.from, r.to, 0, fold)
+					return fmt.Sprint(n, ok)
+				},
+			} {
+				func() {
+					defer func() {
+						if got := recover(); got != want {
+							t.Errorf("%s(%d, %d): panicked with %v, want %q", name, r.from, r.to, got, want)
+						}
+					}()
+					answer := call()
+					t.Errorf("%s(%d, %d) answered %v", name, r.from, r.to, answer)
+				}()
+			}
+		}
+	}
+	// A caller's refusal of a range within the length is handed the octets to the range's end.
+	f, refused := recording(t, jsonpointer.Options{})
+	_, _ = f.ParseBytes([]byte("/a~2/b~2/c")[:6], 0, 4)
+	if len(refused.calls) != 1 || refused.calls[0] != `read Syntax "/a~2" 0 4 0 ESCAPE 2` {
+		t.Errorf("handed %q", refused.calls)
+	}
+}
+
+// A refused write answers dst as it was, and writes nothing into its spare capacity either, by
+// every write, under the library's refusals and a caller's.
+func TestARefusedWriteLeavesTheSpareCapacity(t *testing.T) {
+	short, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(3))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shortFragments, err := jsonpointer.NewFormat(jsonpointer.Options{Form: jsonpointer.FormFragment,
+		MaxLength: new(int64(3))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller, _ := recording(t, jsonpointer.Options{MaxLength: new(int64(3))})
+	for _, f := range []*jsonpointer.Format{short, shortFragments, caller} {
+		for name, write := range map[string]func([]byte) ([]byte, error){
+			"Append, a length":       func(d []byte) ([]byte, error) { return f.Append(d, "/abcd") },
+			"Append, no pointer":     func(d []byte) ([]byte, error) { return f.Append(d, "/~2") },
+			"AppendTokens, a length": func(d []byte) ([]byte, error) { return f.AppendTokens(d, []string{"abcd"}) },
+			"AppendTokens, a token":  func(d []byte) ([]byte, error) { return f.AppendTokens(d, []string{"\xff"}) },
+			"AppendString, a length": func(d []byte) ([]byte, error) { return f.AppendString(d, "/abcd") },
+			"AppendString, a fault":  func(d []byte) ([]byte, error) { return f.AppendString(d, "/~2") },
+		} {
+			dst := make([]byte, 1, 64)
+			full := dst[:cap(dst)]
+			for i := range full {
+				full[i] = 0xAA
+			}
+			got, err := write(dst)
+			if err == nil {
+				t.Errorf("%s: written", name)
+				continue
+			}
+			if len(got) != 1 || &got[0] != &dst[0] {
+				t.Errorf("%s: answered a destination of %d bytes, not dst", name, len(got))
+			}
+			for i, c := range full {
+				if c != 0xAA {
+					t.Errorf("%s: byte %d of the spare capacity was written", name, i)
+					break
+				}
+			}
 		}
 	}
 }

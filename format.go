@@ -3,6 +3,7 @@ package jsonpointer
 import (
 	"encoding/json/jsontext"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -167,9 +168,9 @@ func (f *Format) check() {
 // A ReadRefusal makes the error that a refused read of a [Format] returns, and the read returns it
 // as it is. A format is made with one, or with nil for the library's own. A method is called only
 // where a read refuses: never by a TryParse or a Valid. Each is handed the very string the read was
-// given, the same string, and the range read; a read of a []byte hands the whole array as a new
-// string, made for the call alone, whose every byte is the array's. Then the format that refused,
-// and why. An error answered must not be nil: a nil one panics.
+// given, the same string, and the range read; a read of a []byte hands the array up to the range's
+// end as a new string, made for the call alone, whose every byte is the array's. Then the format
+// that refused, and why. An error answered must not be nil: a nil one panics.
 type ReadRefusal interface {
 	// Syntax is the error for text[from:to], which is no pointer, or no fragment, of the format's
 	// form: why, and where, as a byte index into text, counted from its start and not from from.
@@ -246,22 +247,36 @@ func (f *Format) bound(c Constraint) int64 {
 func refuseRead[T text](f *Format, text T, from, to int, j judged) error {
 	if f.read == nil {
 		if j.constraint != "" {
-			return &ConstraintError{Constraint: j.constraint, Count: codePoints(text[from:to]),
+			return &ConstraintError{Constraint: j.constraint, Count: codePoints(part(text, from, to)),
 				Bound: f.bound(j.constraint)}
 		}
 		return &SyntaxError{Reason: j.reason, Index: from + j.index}
 	}
+	// A string is handed as it is. Octets are copied to the range's end, and no further, so that
+	// every index is one into the caller's array and a short range of a large one copies little.
 	whole, ok := any(text).(string)
 	if !ok {
-		whole = string(any(text).([]byte))
+		whole = string(any(text).([]byte)[:to])
 	}
 	var err error
 	if j.constraint != "" {
-		err = f.read.Length(whole, from, to, f, j.constraint, codePoints(text[from:to]), f.bound(j.constraint))
+		err = f.read.Length(whole, from, to, f, j.constraint, codePoints(part(text, from, to)), f.bound(j.constraint))
 		return answered(err, "ReadRefusal", "Length")
 	}
 	err = f.read.Syntax(whole, from, to, f, j.reason, from+j.index)
 	return answered(err, "ReadRefusal", "Syntax")
+}
+
+// part answers text[from:to], and panics where the range is out of the text: from below 0, to
+// below from, or to past len(text). A []byte slice expression checks to against the capacity and
+// not the length, so the check is made here, for a string and a []byte alike, before any octet is
+// read: a read never reaches octets past the length that the caller passed.
+func part[T text](text T, from, to int) T {
+	if from < 0 || to < from || to > len(text) {
+		panic("jsonpointer: the range [" + strconv.Itoa(from) + ":" + strconv.Itoa(to) +
+			"] is out of a text of " + strconv.Itoa(len(text)) + " bytes")
+	}
+	return text[from:to]
 }
 
 func answered(err error, refusal, method string) error {
@@ -284,7 +299,7 @@ func pointerText[T text](f *Format, text T) string {
 }
 
 func parse[T text](f *Format, text T, from, to int) (jsontext.Pointer, error) {
-	part := text[from:to]
+	part := part(text, from, to)
 	if j := judge(f, part, true); !j.ok() {
 		return "", refuseRead(f, text, from, to, j)
 	}
@@ -292,7 +307,7 @@ func parse[T text](f *Format, text T, from, to int) (jsontext.Pointer, error) {
 }
 
 func tryParse[T text](f *Format, text T, from, to int) (jsontext.Pointer, bool) {
-	part := text[from:to]
+	part := part(text, from, to)
 	if !judge(f, part, false).ok() {
 		return "", false
 	}
@@ -307,7 +322,7 @@ func stringOf[T text](text T) string {
 }
 
 func parseString[T text](f *Format, text T, from, to int) (string, error) {
-	part := text[from:to]
+	part := part(text, from, to)
 	if j := judge(f, part, true); !j.ok() {
 		return "", refuseRead(f, text, from, to, j)
 	}
@@ -315,7 +330,7 @@ func parseString[T text](f *Format, text T, from, to int) (string, error) {
 }
 
 func tryParseString[T text](f *Format, text T, from, to int) (string, bool) {
-	part := text[from:to]
+	part := part(text, from, to)
 	if !judge(f, part, false).ok() {
 		return "", false
 	}
@@ -334,14 +349,16 @@ func tryParseString[T text](f *Format, text T, from, to int) (string, bool) {
 func (f *Format) Parse(text string) (jsontext.Pointer, error) { return parse(f, text, 0, len(text)) }
 
 // ParseRange reads text[from:to] as [Format.Parse] reads a text. An index of a refusal counts from
-// the start of text, and not from from. A range out of the text panics, as text[from:to] does.
+// the start of text, and not from from. A range out of the text panics: from below 0, to below
+// from, or to past len(text).
 func (f *Format) ParseRange(text string, from, to int) (jsontext.Pointer, error) {
 	return parse(f, text, from, to)
 }
 
 // ParseBytes reads text[from:to], a pointer's UTF-8 or a fragment's ASCII, as [Format.Parse] reads
 // a text. It judges the octets where they are, and copies them once into the pointer it answers.
-// An index counts octets from the start of text. A range out of the array panics.
+// An index counts octets from the start of text. A range out of the array panics, and a to past
+// len(text) is out of it, whatever the slice's capacity.
 func (f *Format) ParseBytes(text []byte, from, to int) (jsontext.Pointer, error) {
 	return parse(f, text, from, to)
 }
@@ -405,12 +422,12 @@ func (f *Format) Valid(text string) bool { return judge(f, text, false).ok() }
 
 // ValidRange reports whether [Format.ParseRange] reads text[from:to].
 func (f *Format) ValidRange(text string, from, to int) bool {
-	return judge(f, text[from:to], false).ok()
+	return judge(f, part(text, from, to), false).ok()
 }
 
 // ValidBytes reports whether [Format.ParseBytes] reads text[from:to].
 func (f *Format) ValidBytes(text []byte, from, to int) bool {
-	return judge(f, text[from:to], false).ok()
+	return judge(f, part(text, from, to), false).ok()
 }
 
 // fold reads a text that judge has passed, from start, by the function, once a reference token in
@@ -435,7 +452,7 @@ func parseValue[T text, V any](f *Format, text T, from, to int, start V, token f
 	if token == nil {
 		panic("jsonpointer: the token function is nil")
 	}
-	part := text[from:to]
+	part := part(text, from, to)
 	if j := judge(f, part, true); !j.ok() {
 		var zero V
 		return zero, refuseRead(f, text, from, to, j)
@@ -447,7 +464,7 @@ func tryParseValue[T text, V any](f *Format, text T, from, to int, start V, toke
 	if token == nil {
 		panic("jsonpointer: the token function is nil")
 	}
-	part := text[from:to]
+	part := part(text, from, to)
 	if !judge(f, part, false).ok() {
 		var zero V
 		return zero, false
@@ -460,7 +477,8 @@ func tryParseValue[T text, V any](f *Format, text T, from, to int, start V, toke
 // order, decoded, and answers the next value. It is called only once the whole text is judged, and
 // never for a text refused. The empty pointer answers start. Beside a refusal the value is V's
 // zero. A token is a slice of text where it holds no escape, and a new string where it does or the
-// text is a fragment that holds a "%".
+// text is a fragment that holds a "%". A nil function is the caller's fault, and panics, in every
+// form of the read.
 func ParseValue[V any](f *Format, text string, start V, token func(V, string) V) (V, error) {
 	return parseValue(f, text, 0, len(text), start, token)
 }
@@ -507,9 +525,14 @@ func encodedOctets(text string) int64 {
 
 // spelledLength is the length in code points of the text that a pointer's text is written as in
 // the format's form, and whether it is within the format's lengths. A fragment is ASCII, so its
-// length is its octets.
+// length is its octets. The length is -1 where the judgement did not count it.
 func (f *Format) spelledLength(text string) (Constraint, int64) {
 	if f.fragment {
+		// Every octet is spelt as one character at least, so a text of more octets than the
+		// maximum is past it unread; the error counts it then.
+		if int64(len(text)) > f.max {
+			return ConstraintMaxLength, -1
+		}
 		n := int64(len(text)) + 2*encodedOctets(text)
 		switch {
 		case n < f.min:
