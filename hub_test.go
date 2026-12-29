@@ -316,8 +316,8 @@ func (r *recorder) Skip(...any)  { r.skipped++ }
 
 // optionsOf reads a case's options. A number that an int cannot hold is not made, and the case is
 // then one whose parser cannot be asked for: the type refuses it.
-func optionsOf(c suiteCase) (options jsonpointer.ParserOptions, unholdable, negative bool, err error) {
-	for name, field := range map[string]**int{"min_length": &options.MinLength, "max_length": &options.MaxLength} {
+func optionsOf(c suiteCase) (options jsonpointer.Options, unholdable, negative bool, err error) {
+	for name, field := range map[string]**int64{"min_length": &options.MinLength, "max_length": &options.MaxLength} {
 		raw, ok := c.options[name]
 		if !ok {
 			continue
@@ -331,26 +331,161 @@ func optionsOf(c suiteCase) (options jsonpointer.ParserOptions, unholdable, nega
 			unholdable = true
 			continue
 		}
-		*field = new(int(n))
+		*field = new(int64(n))
 	}
 	return options, unholdable, negative, nil
 }
 
 // A reader is one entry point of the library for a format that a case is asked of.
+// A reader is one read of a format, of the text as the case states it or placed in a larger text,
+// whose index then counts from the larger text's start: shift is where the case's text begins.
 type reader struct {
 	by    string
+	shift int
 	parse func(string) (jsontext.Pointer, error)
 	valid func(string) bool
 }
 
-func newParser(format string, options jsonpointer.ParserOptions) (jsonpointer.Parser, error) {
-	if format == "fragment" {
-		return jsonpointer.NewFragmentParser(options)
+// pad is put before and after a case's text for the reads of a range, so that an index counted
+// from the range and not from the whole text is caught.
+const pad = "\u00e9~%"
+
+// readsOf are the reads of a format that answer a pointer, each of the case's text: of the whole
+// text, of a range of a larger text, and of a range of octets, each by its read, its quiet read and
+// the fold of the tokens into a pointer of their own, and each beside its check.
+func readsOf(by string, f *jsonpointer.Format) []reader {
+	shift := len(pad)
+	ranged := func(text string) (string, int, int) { return pad + text + pad, shift, shift + len(text) }
+	quiet := func(p jsontext.Pointer, ok bool) (jsontext.Pointer, error) {
+		if !ok {
+			return p, errQuiet
+		}
+		return p, nil
 	}
-	return jsonpointer.NewParser(options)
+	folded := func(tokens []string, err error) (jsontext.Pointer, error) {
+		if err != nil {
+			return "", err
+		}
+		return jsonpointer.FromTokens(tokens...)
+	}
+	appendToken := func(tokens []string, token string) []string { return append(tokens, token) }
+	return []reader{
+		{by + " Parse", 0, f.Parse, f.Valid},
+		{by + " ParseRange", shift, func(text string) (jsontext.Pointer, error) {
+			return f.ParseRange(ranged(text))
+		}, func(text string) bool { return f.ValidRange(ranged(text)) }},
+		{by + " ParseBytes", shift, func(text string) (jsontext.Pointer, error) {
+			whole, from, to := ranged(text)
+			return f.ParseBytes([]byte(whole), from, to)
+		}, func(text string) bool { whole, from, to := ranged(text); return f.ValidBytes([]byte(whole), from, to) }},
+		{by + " TryParse", -1, func(text string) (jsontext.Pointer, error) {
+			return quiet(f.TryParse(text))
+		}, f.Valid},
+		{by + " TryParseRange", -1, func(text string) (jsontext.Pointer, error) {
+			return quiet(f.TryParseRange(ranged(text)))
+		}, f.Valid},
+		{by + " TryParseBytes", -1, func(text string) (jsontext.Pointer, error) {
+			whole, from, to := ranged(text)
+			return quiet(f.TryParseBytes([]byte(whole), from, to))
+		}, f.Valid},
+		{by + " ParseValue", 0, func(text string) (jsontext.Pointer, error) {
+			return folded(jsonpointer.ParseValue(f, text, []string{}, appendToken))
+		}, f.Valid},
+		{by + " ParseValueRange", shift, func(text string) (jsontext.Pointer, error) {
+			whole, from, to := ranged(text)
+			return folded(jsonpointer.ParseValueRange(f, whole, from, to, []string{}, appendToken))
+		}, f.Valid},
+		{by + " ParseValueBytes", shift, func(text string) (jsontext.Pointer, error) {
+			whole, from, to := ranged(text)
+			return folded(jsonpointer.ParseValueBytes(f, []byte(whole), from, to, []string{}, appendToken))
+		}, f.Valid},
+		{by + " TryParseValue", -1, func(text string) (jsontext.Pointer, error) {
+			tokens, ok := jsonpointer.TryParseValue(f, text, []string{}, appendToken)
+			if !ok {
+				return "", errQuiet
+			}
+			return folded(tokens, nil)
+		}, f.Valid},
+	}
 }
 
-func isZeroParser(p jsonpointer.Parser) bool { return reflect.DeepEqual(p, jsonpointer.Parser{}) }
+// errQuiet stands for a refusal of a quiet read, which answers no error of its own.
+var errQuiet = errors.New("a quiet read answers false")
+
+// askStrings asks the reads of a format that answer the text as given, and its write of a text,
+// which agree with its read of a pointer: the same text read, the same refusal.
+func askStrings(c suiteCase, by string, f *jsonpointer.Format) error {
+	whole, from, to := pad+c.text+pad, len(pad), len(pad)+len(c.text)
+	_, wantErr := f.Parse(c.text)
+	type answer struct {
+		by    string
+		shift int
+		text  string
+		err   error
+	}
+	text, err := f.ParseString(c.text)
+	answers := []answer{{"ParseString", 0, text, err}}
+	text, err = f.ParseStringRange(whole, from, to)
+	answers = append(answers, answer{"ParseStringRange", from, text, err})
+	text, err = f.ParseStringBytes([]byte(whole), from, to)
+	answers = append(answers, answer{"ParseStringBytes", from, text, err})
+	written, err := f.AppendString([]byte("x"), c.text)
+	if err == nil && !strings.HasPrefix(string(written), "x") {
+		return fmt.Errorf("%s AppendString wrote over what was before", by)
+	}
+	if err == nil {
+		written = written[1:]
+	} else if string(written) != "x" {
+		return fmt.Errorf("%s AppendString refused, and wrote %q", by, written)
+	} else {
+		written = nil
+	}
+	answers = append(answers, answer{"AppendString", 0, string(written), err})
+	for _, a := range answers {
+		if (a.err == nil) != (wantErr == nil) {
+			return fmt.Errorf("%s %s: %v, and Parse %v", by, a.by, a.err, wantErr)
+		}
+		if a.err == nil {
+			if a.text != c.text {
+				return fmt.Errorf("%s %s answers %q, not the text", by, a.by, a.text)
+			}
+			continue
+		}
+		if a.text != "" {
+			return fmt.Errorf("%s %s answers %q beside a refusal", by, a.by, a.text)
+		}
+		got, ok := a.err.(*jsonpointer.SyntaxError)
+		if refusal, isSyntax := wantErr.(*jsonpointer.SyntaxError); isSyntax {
+			if !ok || got.Reason != refusal.Reason || got.Index != refusal.Index+a.shift {
+				return fmt.Errorf("%s %s: %v, and Parse %v", by, a.by, a.err, wantErr)
+			}
+		} else if !reflect.DeepEqual(a.err, wantErr) {
+			return fmt.Errorf("%s %s: %v, and Parse %v", by, a.by, a.err, wantErr)
+		}
+	}
+	for name, quiet := range map[string]func() (string, bool){
+		"TryParseString":      func() (string, bool) { return f.TryParseString(c.text) },
+		"TryParseStringRange": func() (string, bool) { return f.TryParseStringRange(whole, from, to) },
+		"TryParseStringBytes": func() (string, bool) { return f.TryParseStringBytes([]byte(whole), from, to) },
+	} {
+		if text, ok := quiet(); ok != (wantErr == nil) || ok && text != c.text {
+			return fmt.Errorf("%s %s answers %q, %v", by, name, text, ok)
+		}
+	}
+	if f.WritableString(c.text) != (wantErr == nil) {
+		return fmt.Errorf("%s WritableString answers %v", by, wantErr == nil)
+	}
+	return nil
+}
+
+func newParser(format string, options jsonpointer.Options) (*jsonpointer.Format, error) {
+	if format == "fragment" {
+		return fragmentFormat(options)
+	}
+	return pointerFormat(options)
+}
+
+func isZeroParser(p *jsonpointer.Format) bool { return p == nil }
 
 // ask asks the library one case through every read it has. It says whether the case states an
 // option that an int of this platform cannot hold, which the type refuses, and whether it states
@@ -391,21 +526,26 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 		return false, negative, fmt.Errorf("the options are refused: %w", err)
 	}
 	var reads []reader
+	formats := map[string]*jsonpointer.Format{"the parser of the options": parser}
 	if len(c.options) == 0 {
-		parse, valid := jsonpointer.Parse, jsonpointer.Valid
+		formats["Standard"] = jsonpointer.Standard
 		if c.format == "fragment" {
-			parse, valid = jsonpointer.ParseFragment, jsonpointer.ValidFragment
+			formats["Standard"] = jsonpointer.StandardFragment
 		}
-		reads = append(reads, reader{"the function", parse, valid})
 	}
-	reads = append(reads, reader{"the parser", parser.Parse, parser.Valid})
+	for by, f := range formats {
+		reads = append(reads, readsOf(by, f)...)
+		if err := askStrings(c, by, f); err != nil {
+			return false, negative, err
+		}
+	}
 	for _, r := range reads {
 		got, err := r.parse(c.text)
 		if err := judge(c, r, got, err); err != nil {
 			return false, negative, fmt.Errorf("%s: %w", r.by, err)
 		}
 		if valid := r.valid(c.text); valid != (c.accepted != nil) {
-			return false, negative, fmt.Errorf("%s.Valid answers %v", r.by, valid)
+			return false, negative, fmt.Errorf("%s: the check answers %v", r.by, valid)
 		}
 	}
 	return false, negative, nil
@@ -414,13 +554,18 @@ func ask(c suiteCase) (unholdable, negative bool, err error) {
 // judge holds one read of a text to the case.
 func judge(c suiteCase, r reader, got jsontext.Pointer, err error) error {
 	switch {
+	case r.shift < 0 && c.accepted == nil:
+		if err != errQuiet {
+			return fmt.Errorf("a quiet read of a text refused answers %v", err)
+		}
 	case c.reason != "":
 		refusal, ok := err.(*jsonpointer.SyntaxError)
 		if !ok {
 			return fmt.Errorf("got %T %v, want a *SyntaxError for %s", err, err, c.reason)
 		}
-		if string(refusal.Reason) != c.reason || refusal.Index != c.index {
-			return fmt.Errorf("refused for %s at %d, want %s at %d", refusal.Reason, refusal.Index, c.reason, c.index)
+		if string(refusal.Reason) != c.reason || refusal.Index != c.index+r.shift {
+			return fmt.Errorf("refused for %s at %d, want %s at %d", refusal.Reason, refusal.Index, c.reason,
+				c.index+r.shift)
 		}
 	case c.constraint != "":
 		refusal, ok := err.(*jsonpointer.ConstraintError)
@@ -468,12 +613,34 @@ func tokensOf(raw json.RawMessage) (tokens []string, err error) {
 	return tokens, nil
 }
 
-// writeBy writes a pointer as the format of the case does.
+// writeBy writes a pointer as the format of the case does: by the format of the greatest length,
+// since a case of a value is asked of no option and a value of the suite may be longer than the
+// default, and by the function that writes the fragment of any pointer.
 func writeBy(format string, pointer jsontext.Pointer) (string, error) {
-	if format == "fragment" {
-		return jsonpointer.Fragment(pointer)
+	f := widest(format)
+	if !f.Writable(pointer) {
+		return "", errors.New("Writable answers false")
 	}
-	return string(pointer), nil
+	written, err := f.Append(nil, pointer)
+	if format == "fragment" {
+		if fragment, ferr := jsonpointer.Fragment(pointer); ferr != nil || fragment != string(written) {
+			return "", fmt.Errorf("Fragment writes %q, %v, and the format %q", fragment, ferr, written)
+		}
+	}
+	return string(written), err
+}
+
+// widest is the format of the case's form of the greatest length that a text may have.
+func widest(format string) *jsonpointer.Format {
+	o := jsonpointer.Options{MaxLength: new(int64(8192))}
+	if format == "fragment" {
+		o = jsonpointer.Options{Form: jsonpointer.FormFragment, MaxLength: new(int64(65536))}
+	}
+	f, err := jsonpointer.NewFormat(o)
+	if err != nil {
+		panic(err)
+	}
+	return f
 }
 
 func judgeAccepted(c suiteCase, r reader, got jsontext.Pointer) error {
@@ -539,6 +706,11 @@ func askValue(c suiteCase) error {
 	}
 	if text, err := writeBy(c.format, pointer); err != nil || text != *c.written {
 		return fmt.Errorf("written %q, %v, want %q", text, err, *c.written)
+	}
+	f := widest(c.format)
+	if written, err := f.AppendTokens(nil, tokens); err != nil || string(written) != *c.written ||
+		!f.WritableTokens(tokens) {
+		return fmt.Errorf("AppendTokens wrote %q, %v, want %q", written, err, *c.written)
 	}
 	return nil
 }

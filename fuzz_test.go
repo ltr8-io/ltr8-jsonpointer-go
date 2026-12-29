@@ -22,19 +22,19 @@ func FuzzRead(f *testing.F) {
 		if err := compare(text); err != nil {
 			t.Fatalf("%q: %v", text, err)
 		}
-		options := jsonpointer.ParserOptions{}
-		var minP, maxP *int
+		options := jsonpointer.Options{}
+		var minP, maxP *int64
 		if set&1 != 0 {
-			minP = new(int(min))
+			minP = new(int64(min))
 		}
 		if set&2 != 0 {
-			maxP = new(int(max))
+			maxP = new(int64(max))
 		}
 		options.MinLength, options.MaxLength = minP, maxP
 		fragment := set&4 != 0
-		parser, err := jsonpointer.NewParser(options)
+		parser, err := pointerFormat(options)
 		if fragment {
-			parser, err = jsonpointer.NewFragmentParser(options)
+			parser, err = fragmentFormat(options)
 		}
 		makes, lo, hi := secondOptions(fragment, minP, maxP)
 		if (err == nil) != makes {

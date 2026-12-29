@@ -57,6 +57,10 @@ jobs:
       - name: Fuzz
         run: go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
 
+      # One format read and written by goroutines at once, under the race detector.
+      - name: Race
+        run: go test -race -run 'TestOneFormatInManyGoroutines' .
+
       # Where an int has 32 bits.
       - name: Test on a 32-bit platform
         run: go test ./...

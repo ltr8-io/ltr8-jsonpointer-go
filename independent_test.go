@@ -244,11 +244,11 @@ func compare(text string) error {
 			reason, index = secondPointer(text)
 			pointer = text
 		}
-		parse, valid := jsonpointer.Parse, jsonpointer.Valid
-		parser, err := jsonpointer.NewParser(jsonpointer.ParserOptions{})
+		parse, valid := jsonpointer.Standard.Parse, jsonpointer.Standard.Valid
+		parser, err := jsonpointer.NewFormat(jsonpointer.Options{})
 		if fragment {
-			parse, valid = jsonpointer.ParseFragment, jsonpointer.ValidFragment
-			parser, err = jsonpointer.NewFragmentParser(jsonpointer.ParserOptions{})
+			parse, valid = jsonpointer.StandardFragment.Parse, jsonpointer.StandardFragment.Valid
+			parser, err = jsonpointer.NewFormat(jsonpointer.Options{Form: jsonpointer.FormFragment})
 		}
 		if err != nil {
 			return err
@@ -301,7 +301,7 @@ func compare(text string) error {
 		if want := secondWriteFragment(pointer); err != nil || written != want {
 			return fmt.Errorf("Fragment of %q is %q, %v, want %q", pointer, written, err, want)
 		}
-		if back, err := jsonpointer.ParseFragment(written); err != nil || back != made {
+		if back, err := jsonpointer.StandardFragment.Parse(written); err != nil || back != made {
 			return fmt.Errorf("the fragment %q reads back as %q, %v", written, back, err)
 		}
 	}
@@ -318,10 +318,27 @@ func compareForm(pointer jsontext.Pointer, reason string, index int) error {
 		}
 		return nil
 	}
-	for _, err := range []error{childErr, fragmentErr} {
+	// The write of a format refuses at the fault of the text it would write: in a fragment, the
+	// octets before the fault that it encodes take two bytes more each.
+	// A fragment longer than the format's maximum is refused for its length before its form.
+	_, appendErr := jsonpointer.StandardFragment.Append(nil, pointer)
+	inFragment := len(secondWriteFragment(string(pointer)[:index]))
+	checked := []error{childErr, fragmentErr, appendErr}
+	if int64(len(secondWriteFragment(string(pointer)))) > jsonpointer.StandardFragment.MaxLength() {
+		refusal, ok := appendErr.(*jsonpointer.ConstraintError)
+		if !ok || refusal.Constraint != jsonpointer.ConstraintMaxLength {
+			return fmt.Errorf("StandardFragment.Append of %d octets: %v, want MaxLength", len(pointer), appendErr)
+		}
+		checked = checked[:2]
+	}
+	for i, err := range checked {
+		want := index
+		if i == 2 {
+			want = inFragment
+		}
 		refusal, ok := err.(*jsonpointer.SyntaxError)
-		if !ok || string(refusal.Reason) != reason || refusal.Index != index {
-			return fmt.Errorf("Child or Fragment of %q: %v, want %s at %d", pointer, err, reason, index)
+		if !ok || string(refusal.Reason) != reason || refusal.Index != want {
+			return fmt.Errorf("Child or Fragment of %q: %v, want %s at %d", pointer, err, reason, want)
 		}
 	}
 	if child != "" || fragment != "" {
@@ -508,11 +525,11 @@ func TestRandomTokensWrittenAndReadBack(t *testing.T) {
 		if err != nil || fragment != secondWriteFragment(string(pointer)) {
 			t.Fatalf("%q: the fragment %q, %v", pointer, fragment, err)
 		}
-		back, err := jsonpointer.Parse(string(pointer))
+		back, err := jsonpointer.Standard.Parse(string(pointer))
 		if err != nil || !slices.Equal(slices.Collect(back.Tokens()), tokens) && len(tokens) > 0 {
 			t.Fatalf("%q reads back as %q, %v", pointer, slices.Collect(back.Tokens()), err)
 		}
-		fromFragment, err := jsonpointer.ParseFragment(fragment)
+		fromFragment, err := jsonpointer.StandardFragment.Parse(fragment)
 		if err != nil || fromFragment != pointer {
 			t.Fatalf("%q reads back from %q as %q, %v", pointer, fragment, fromFragment, err)
 		}
@@ -521,23 +538,23 @@ func TestRandomTokensWrittenAndReadBack(t *testing.T) {
 
 // secondOptions says whether options make a parser and what each admits, from the contract's
 // table: min_length at least 0 and no more than the maximum, max_length 0 to the upper bound.
-func secondOptions(fragment bool, min, max *int) (makes bool, lo, hi int) {
+func secondOptions(fragment bool, min, max *int64) (makes bool, lo, hi int) {
 	hi, bound := 1024, 8192
 	if fragment {
 		hi, bound = 8192, 65536
 	}
 	if max != nil {
-		hi = *max
+		hi = int(*max)
 	}
 	if min != nil {
-		lo = *min
+		lo = int(*min)
 	}
 	return lo >= 0 && hi >= 0 && hi <= bound && lo <= hi, lo, hi
 }
 
 func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 	r := rand.New(rand.NewPCG(1024, 8192))
-	pick := func(fragment bool) *int {
+	pick := func(fragment bool) *int64 {
 		bound := 8192
 		if fragment {
 			bound = 65536
@@ -546,21 +563,21 @@ func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 		case 0:
 			return nil
 		case 1:
-			return new(-1 - r.IntN(2))
+			return new(int64(-1 - r.IntN(2)))
 		case 2:
-			return new(bound + r.IntN(3) - 1)
+			return new(int64(bound + r.IntN(3) - 1))
 		case 3:
-			return new(bound + 1 + r.IntN(2))
+			return new(int64(bound + 1 + r.IntN(2)))
 		}
-		return new(r.IntN(30))
+		return new(int64(r.IntN(30)))
 	}
 	for range 100000 {
 		fragment := r.IntN(2) == 0
 		min, max := pick(fragment), pick(fragment)
-		options := jsonpointer.ParserOptions{MinLength: min, MaxLength: max}
-		parser, err := jsonpointer.NewParser(options)
+		options := jsonpointer.Options{MinLength: min, MaxLength: max}
+		parser, err := pointerFormat(options)
 		if fragment {
-			parser, err = jsonpointer.NewFragmentParser(options)
+			parser, err = fragmentFormat(options)
 		}
 		makes, lo, hi := secondOptions(fragment, min, max)
 		if (err == nil) != makes {
@@ -606,12 +623,12 @@ func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 	}
 }
 
-func describe(min, max *int) string {
-	show := func(n *int) string {
+func describe(min, max *int64) string {
+	show := func(n *int64) string {
 		if n == nil {
 			return "unset"
 		}
-		return strconv.Itoa(*n)
+		return strconv.FormatInt(*n, 10)
 	}
 	return "min " + show(min) + ", max " + show(max)
 }

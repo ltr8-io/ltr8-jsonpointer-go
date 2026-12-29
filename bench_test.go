@@ -1,7 +1,9 @@
 package jsonpointer_test
 
 import (
+	"encoding/json/jsontext"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,12 +14,12 @@ import (
 // runs these. A row of refusals checks the reason and the index of what it times before its clock
 // starts, so that no row times another refusal, and the call alone is in the clock.
 
-func parserOf(b *testing.B, fragment bool, max int) jsonpointer.Parser {
+func parserOf(b *testing.B, fragment bool, max int) *jsonpointer.Format {
 	b.Helper()
-	options := jsonpointer.ParserOptions{MaxLength: new(max)}
-	parser, err := jsonpointer.NewParser(options)
+	options := jsonpointer.Options{MaxLength: new(int64(max))}
+	parser, err := pointerFormat(options)
 	if fragment {
-		parser, err = jsonpointer.NewFragmentParser(options)
+		parser, err = fragmentFormat(options)
 	}
 	if err != nil {
 		b.Fatal(err)
@@ -84,7 +86,7 @@ func BenchmarkRefused(b *testing.B) {
 	encoded := ofLength(fragmentSize-12, "/%C3%A9%E2%82%AC", "a")
 	for _, tc := range []struct {
 		name   string
-		parser jsonpointer.Parser
+		parser *jsonpointer.Format
 		text   string
 		reason jsonpointer.Reason // "" for a refusal by length.
 		index  int
@@ -167,4 +169,44 @@ func BenchmarkWrite(b *testing.B) {
 			}
 		})
 	}
+}
+
+// The writes of a format into a buffer that holds them, which allocate nothing, and the read of
+// octets beside the read of the same text.
+func BenchmarkFormatWrites(b *testing.B) {
+	pointers, fragments := parserOf(b, false, 8192), parserOf(b, true, 65536)
+	pointer := jsontext.Pointer(ofLength(8192, "/ab~0\u00e9", "a"))
+	tokens := slices.Collect(pointer.Tokens())
+	buffer := make([]byte, 0, 1<<17)
+	for _, tc := range []struct {
+		name  string
+		write func() ([]byte, error)
+	}{
+		{"Append of a pointer, 8,192 octets", func() ([]byte, error) { return pointers.Append(buffer[:0], pointer) }},
+		{"Append of its fragment", func() ([]byte, error) { return fragments.Append(buffer[:0], pointer) }},
+		{"AppendTokens of a pointer", func() ([]byte, error) { return pointers.AppendTokens(buffer[:0], tokens) }},
+		{"AppendTokens of a fragment", func() ([]byte, error) { return fragments.AppendTokens(buffer[:0], tokens) }},
+		{"AppendString of a pointer", func() ([]byte, error) { return pointers.AppendString(buffer[:0], string(pointer)) }},
+	} {
+		if _, err := tc.write(); err != nil {
+			b.Fatal(err)
+		}
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, err := tc.write(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+	octets := []byte(pointer)
+	b.Run("ParseBytes of a pointer, 8,192 octets", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := pointers.ParseBytes(octets, 0, len(octets)); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
 }

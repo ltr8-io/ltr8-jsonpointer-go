@@ -31,8 +31,8 @@ func TestWhatNetURLDoesWithAFragment(t *testing.T) {
 		if u := fragment(t, text); u.Fragment != text || u.RawFragment != text {
 			t.Errorf("url.Parse of %q: %q, %q", text, u.Fragment, u.RawFragment)
 		}
-		if _, err := jsonpointer.ParseFragment(text); err == nil {
-			t.Errorf("ParseFragment took %q", text)
+		if _, err := jsonpointer.StandardFragment.Parse(text); err == nil {
+			t.Errorf("StandardFragment.Parse took %q", text)
 		}
 	}
 	// It decodes %80 to a byte that is no UTF-8: Fragment holds the byte, and RawFragment is empty,
@@ -50,10 +50,10 @@ func TestWhatNetURLDoesWithAFragment(t *testing.T) {
 	if got := u.EscapedFragment(); got != "/%5E" {
 		t.Errorf("EscapedFragment of /^: %q", got)
 	}
-	if got, err := jsonpointer.ParseFragment(u.EscapedFragment()); err != nil || got != "/^" {
+	if got, err := jsonpointer.StandardFragment.Parse(u.EscapedFragment()); err != nil || got != "/^" {
 		t.Errorf("the fragment EscapedFragment makes: %q, %v", got, err)
 	}
-	if _, err := jsonpointer.ParseFragment(u.RawFragment); err == nil {
+	if _, err := jsonpointer.StandardFragment.Parse(u.RawFragment); err == nil {
 		t.Error("RawFragment of /^ is read")
 	}
 	for _, text := range []string{"/%5E", "/%80", "/%7E0", "/a%2Fb"} {
@@ -89,7 +89,7 @@ func TestWhatTheHostPutsIntoAPointer(t *testing.T) {
 		if err := json.Unmarshal([]byte(document), &pointer); err != nil || pointer != "/a\ufffd" {
 			t.Errorf("encoding/json, %s: %q, %v", name, pointer, err)
 		}
-		if !jsonpointer.Valid(string(pointer)) {
+		if !jsonpointer.Standard.Valid(string(pointer)) {
 			t.Errorf("%s: Valid refuses what was read", name)
 		}
 	}
@@ -106,7 +106,7 @@ func TestWhatTheHostPutsIntoAPointer(t *testing.T) {
 		if err := jsonv2.Unmarshal([]byte(`"`+text+`"`), &pointer); err != nil || pointer != jsontext.Pointer(text) {
 			t.Errorf("encoding/json/v2 of %q: %q, %v", text, pointer, err)
 		}
-		if jsonpointer.Valid(string(pointer)) {
+		if jsonpointer.Standard.Valid(string(pointer)) {
 			t.Errorf("%q is valid", text)
 		}
 	}
@@ -116,7 +116,7 @@ func TestWhatTheHostPutsIntoAPointer(t *testing.T) {
 		if err := scanOne(t, value, &pointer); err != nil || string(pointer) != string(asBytes(value)) {
 			t.Errorf("Rows.Scan of %q: %q, %v", value, pointer, err)
 		}
-		if jsonpointer.Valid(string(pointer)) {
+		if jsonpointer.Standard.Valid(string(pointer)) {
 			t.Errorf("%q is valid", pointer)
 		}
 	}
