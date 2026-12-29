@@ -356,6 +356,9 @@ func TestTheValueFunctionsHaveNoLimitAndTheWritesHaveTheFormats(t *testing.T) {
 		t.Errorf("Child: %d octets, %v, want %d", len(child), err, len(want))
 	}
 	want := secondWriteFragment(string(made))
+	if text, err := jsonpointer.Fragment(made); err != nil || text != want {
+		t.Errorf("Fragment: %d octets, %v, want %d", len(text), err, len(want))
+	}
 	var handed []int64
 	refusal := lengthsOf(func(c jsonpointer.Constraint, count, bound int64) { handed = []int64{count, bound} })
 	wide, err := jsonpointer.NewFormat(jsonpointer.Options{Form: jsonpointer.FormFragment,

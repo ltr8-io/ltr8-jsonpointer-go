@@ -264,10 +264,11 @@ Each is easy to break silently; the test that holds it is named.
   (`TestALengthRefusalHoldsTheCount`), and only a caller's refusal spells a text.
 - **`FromTokens`, `Child` and `Fragment` have no limit, and a format's write has the format's**
   (`TestTheValueFunctionsHaveNoLimitAndTheWritesHaveTheFormats`).
-- **A message is compared whole**, and quotes none of the text (`TestMessages`,
-  `TestErrorsHoldNoText`). **No error holds the text** (`TestNoErrorHoldsTheText`). A refusal is
-  the `*SyntaxError`, the `*ConstraintError` or the `*TokenError` itself, never wrapped
-  (`TestErrorsAreFoundByType`).
+- **A message is compared whole**, and quotes none of the text, not a run of three of the `~`,
+  `/` and `%` that its own words hold (`TestMessages`, `TestErrorsHoldNoText`,
+  `TestNoErrorHoldsARunOfThePunctuation`). **No error holds the text**
+  (`TestNoErrorHoldsTheText`). A refusal is the `*SyntaxError`, the `*ConstraintError` or the
+  `*TokenError` itself, never wrapped (`TestErrorsAreFoundByType`).
 - **The reasons and the constraints are named as the suite names them**
   (`TestTheNamesAreTheSuites`).
 - **The public surface is what `docs/surface.md` lists, and each name is documented**

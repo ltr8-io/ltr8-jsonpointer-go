@@ -475,7 +475,7 @@ func portAdapter() *Adapter {
 			// The Asker calls no variadic function: invoke holds each argument to the slice's type
 			// and Call then spreads it, so FromTokens is called by the adapter itself.
 			"FromTokens": "the maker of a pointer of tokens, which the adapter's Value and More call " +
-				"of each case's tokens; TestTokens",
+				"of each case's tokens; TestEqualityAndWhatIsKept",
 			// The README's The formats: the value's own text, held to no length, which a reader
 			// asks of no value case; as a write of a fragment format it would write what the
 			// default max_length refuses.

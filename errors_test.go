@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -86,6 +87,35 @@ func TestErrorsHoldNoText(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// A refusal of a text of the characters its own words hold, "~", "/" and "%", holds no run of
+// three of them, which a check of a secret's characters alone would not see.
+func TestNoErrorHoldsARunOfThePunctuation(t *testing.T) {
+	for _, text := range []string{"/~~~", "/~/~x", "~~~/", "/a~~~b", "/%%%", "/%%~", "/~%%%", "///~~"} {
+		var errs []error
+		for _, f := range []*jsonpointer.Format{jsonpointer.Standard, jsonpointer.StandardFragment} {
+			errs = append(errs, second(f.Parse(text)), second(f.ParseString(text)),
+				second(f.AppendString(nil, text)), second(f.Append(nil, jsontext.Pointer(text))))
+		}
+		errs = append(errs, second(jsonpointer.Fragment(jsontext.Pointer(text))),
+			second(jsonpointer.Child(jsontext.Pointer(text), "a")))
+		if !slices.ContainsFunc(errs, func(err error) bool { return err != nil }) {
+			t.Errorf("%q is refused by none", text)
+		}
+		runes := []rune(text)
+		for i, err := range errs {
+			if err == nil {
+				continue
+			}
+			shown := fmt.Sprintf("%s %v %+v %#v %q", err.Error(), err, err, err, err)
+			for at := 0; at+3 <= len(runes); at++ {
+				if run := string(runes[at : at+3]); strings.Contains(shown, run) {
+					t.Errorf("%q, refusal %d: %q shows %q of the text", text, i, shown, run)
+				}
+			}
+		}
+	}
+}
 
 // A parser's refusal states its bound, and 0 is a bound like another: a MaxLength of 0 is stated as
 // 0, and is the Bound. An error that a caller builds with a Bound of -1 states none.
