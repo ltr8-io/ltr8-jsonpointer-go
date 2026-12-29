@@ -172,8 +172,9 @@ Each is easy to break silently; the test that holds it is named.
 - **The length counts code points as the text is written, and is judged first**, by
   ltr8-unicode-units, which reads nothing of a text that its size settles: more than four times the
   maximum in bytes, or fewer than a minimum. The test maps memory that faults for every byte of
-  such a text, so a scan by `Valid`, `TryParse` or a check of a write is a failed test and no crash
-  (`TestNoTextThatTheOptionsRefuseIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`,
+  such a text, so a scan by `Valid`, `TryParse` or a check of a write is a failed test and no crash,
+  but the check of a fragment's write below a minimum, which reads the text since its encodings
+  lengthen it (`TestNoTextThatTheOptionsRefuseIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`,
   `TestTheLengthIsOfCodePointsAsWritten`). It is built for darwin and linux, and holds `unsafe`,
   which no other file may.
 - **The defaults are 1,024 code points for a pointer and 8,192 for a fragment, and the upper
