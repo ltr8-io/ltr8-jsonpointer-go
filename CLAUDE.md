@@ -49,7 +49,7 @@ Five rules are the project's:
 **This list is the CI job, in order** (`.github/workflows/ci.yml`).
 
 ```bash
-./scripts/fetch-references.sh      # the hub's suite, at its pinned commit
+./scripts/fetch-references.sh      # the hub's suite and its tools, at the pinned commit
 test -z "$(gofmt -l .)"
 go mod tidy -diff
 go vet ./...
@@ -66,8 +66,10 @@ options admit, and a refusal of each kind at the last character of such a text. 
 checks the reason and the index of what it times, before the clock, so that no row times another
 refusal. The call alone is in the clock.
 
-The suite is pinned by its commit in `scripts/fetch-references.sh`, and moving it is a change like
-any other. **A suite that is not fetched fails the tests**, and is never skipped.
+The suite is pinned by its commit in `scripts/fetch-references.sh`, which writes it to the
+checkout's `PIN`, and moving it is a change like any other. **A suite that is not fetched fails the
+tests**, and is never skipped. The reader's plants run the hub's own tool on `python3`, or on the
+Python that `LTR8_HUB_TOOLS_PYTHON` names, of 3.13 or later; a tool that fails fails the test.
 `LTR8_HUB_JSONPOINTER` names another checkout of the hub, so that this port is tested on a change
 to the suite before the pin moves. A text that the fuzzing finds at fault is written to
 `testdata/fuzz/`, and is committed with the fix.
@@ -115,7 +117,8 @@ The standards' `docs/port-setup.md`, Go, Release, lists the rest.
 ## Conventions
 
 - Go 1.27.0 and one dependency, `ltr8.io/unicode-units` v1.0.1, for the tests too.
-  No `unsafe` but in `guard_test.go`, and no `reflect` outside the tests.
+  No `unsafe` but in `guard_test.go` and the shared reader of `hubsuite/`, which knows a string by
+  its memory, and no `reflect` outside the tests.
 - **A comment says why, never what.** Present tense, current contract: no dates, no "used to", no
   "no longer". An edit deletes the comments it makes untrue. A doc comment of the public surface is
   the one place a comment says what.
@@ -135,25 +138,45 @@ The standards' `docs/port-setup.md`, Go, Release, lists the rest.
 
 Each is easy to break silently; the test that holds it is named.
 
-- **Every case of the hub's suite runs and passes**, but the 122 of a lone surrogate
-  (`TestHub`). The port declares that it lacks `lone_surrogates`: its text is bytes, and a lone
-  surrogate has none; and `ENCODING`: its token is bytes, and a token to write holds none. The 16
-  cases of `ENCODING` hold a lone surrogate too, so they are among the 122, and the reader counts
-  each capability's cases and asserts both. It has `octets`, since a string holds any octets, and
-  runs those 522, and the 4 that state an option below 0. The counts are asserted, by family, by
-  format and in all, and against the hub's README; the suite is at its pin
-  (`TestTheSuiteIsAtItsPin`); a suite that is not there fails, and `hubDirectory` never skips
-  (`TestAMissingSuiteFails`); what is skipped is what a declaration marks
-  (`TestWhatIsSkippedIsWhatIsDeclared`). `suite_test.go` reads a hub's suite and knows nothing of
-  pointers, so that another port copies it. Every case is asked of every read of `Standard` or
-  `StandardFragment` and of a format of its options: of the text, of a range of a larger text,
-  whose index counts from the larger text's start, and of a range of octets, by each read, its
-  quiet form, the fold and the check, and of the text as given and its write; a case of a value of
-  the format of the greatest length, by `Append` and `AppendTokens`.
-- **The reader fails what is wrong**: a planted wrong answer of each member a case can state,
-  the last token of a list among them, and each fault of the suite's shape, fail it through the
-  function that runs the suite (`TestAPlantedWrongAnswerFailsTheReader`,
-  `TestAPlantedFaultOfTheSuiteFailsTheReader`).
+- **Every case of the hub's suite runs and passes**, but the 136 of a lone surrogate
+  (`TestTheSuitePasses`). The port declares that it lacks `lone_surrogates`: its text and its
+  token are bytes, and a lone surrogate has none. The 30 cases of the writer's reason
+  `LONE_SURROGATE` hold one too, so they are among the 136, and the port has no such token to
+  refuse: a token that is no UTF-8 is its own refusal, for `TokenReasonEncoding`
+  (`TestTokensThatAreNoUTF8`). It has `octets`, since a string holds any octets, and runs those, and
+  the 4 that state an option below 0. The suite is asked by the reader of case format version 3 in
+  `hubsuite/`, of package `hubsuite_test`, of tests alone. Its `adapter_test.go` is the one file of
+  it that names this library: it states the library as the reader asks it, and the figures of the
+  run at the pin, each entry point's questions exactly. Every other file of `hubsuite/` is the same
+  in every Go port of the family, and names no library (`TestTheSharedFilesNameNoLibrary`). Each
+  case is asked of every read in each of its forms, a string, a range of one among octets of no
+  UTF-8 and among characters the format reads, and octets whole, among others, with room past them
+  and cut at their end, by each read, its quiet form, the fold and the check; of the format of its
+  options, of `Standard` or `StandardFragment` where it has none, and of one made with the reader's
+  caller refusals; of `AppendString`; and an accepted value of `Append` and `AppendTokens`, into a
+  destination with room and into a full one. `IsArrayIndex`, `IsAfterLast` and `ArrayIndex` are
+  asked of each token of `array-index`, and `Child` of each pointer accepted. `FromTokens` makes
+  each value, and is set aside of the Asker, which calls no variadic function; `Fragment` is the
+  value's own text, held to no length, and is set aside for `TestTheFragmentWritten`. The figures
+  are those a count of the case files makes (`TestTheFiguresAreCountedFromTheCases`), and a run is
+  held to them exactly (`TestTheFiguresOfTheAdapterAreHeld`). The suite is at its pin, and a
+  checkout at another commit or of none is a fault, never a skip
+  (`TestACheckoutAtAnotherCommitOrNoneIsAFault`, `TestAGitCheckoutIsHeldByItsCommitAndItsStatus`,
+  `TestTheEnvironmentNamesACheckoutHeldToThePin`, `TestTheScriptFetchesThePin`,
+  `TestNoTestIsSkipped`). The shared `TestMain` refuses a `-run` or a `-skip` that leaves out
+  `TestTheSuitePasses`, and `-short`, so that one test is run beside it, as
+  `go test -run 'TestTheSuitePasses|TestName' ./hubsuite/`
+  (`TestASelectionThatLeavesOutTheSuiteIsRefused`).
+- **The reader fails what is wrong.** Each plant of the hub's own tool, of an answer, of a layout
+  and of a write, fails it by the hold its note names (`TestEachPlantOfTheHubFailsByItsHold`), and
+  so does each table of the README it reads, planted (`TestEachTableOfTheReadmeIsHeldBothWays`).
+  Each entry point planted wrong, or left out, fails its case, and so does the library's refusal in
+  place of the reader's caller refusal (`TestEachEntryPlantedWrongFails`,
+  `TestEachEntryLeftOutFails`, `TestALibraryRefusalInPlaceOfACallersFails`). The reader's own tests
+  ask a made-up library of `hubsuite/madeup_test.go` through a made-up hub, and plant a fault of
+  each hold in it (`TestTheMadeUpSuitePasses`, `TestEachFaultOfTheLibraryFailsByItsHold`,
+  `TestEachFaultOfTheMadeUpSuiteIsFound`, `TestEachStatementOfTheMadeUpAdapterIsHeld`, and the
+  rest of `hubsuite/own_test.go`).
 - **A text is read strictly, by this package**, by RFC 6901 section 3 and RFC 3986 section 3.5,
   and never by the host's reads. It is held to a second reading apart from the library: its own
   decoder of UTF-8 from Table 3-7, regular expressions of the grammars, its own percent-decoding
@@ -167,8 +190,8 @@ Each is easy to break silently; the test that holds it is named.
   (`TestTheSecondReadingsDecoderIsTheHosts`).
 - **The refusal is the first fault of the lowest layer**: a fragment's characters, then the
   encoding, then `START` and then `ESCAPE`. An index counts bytes, and in a fragment a fault of an
-  octet is at the byte that writes it (`TestHub`, the families `first-fault` and `percent-utf8`;
-  `TestEveryShortTextAgainstASecondReading`).
+  octet is at the byte that writes it (`TestTheSuitePasses`, the families `first-fault` and
+  `percent-utf8`; `TestEveryShortTextAgainstASecondReading`).
 - **The length counts code points as the text is written, and is judged first**, by
   ltr8-unicode-units, which reads nothing of a text that its size settles: more than four times the
   maximum in bytes, or fewer than a minimum. The test maps memory that faults for every byte of
