@@ -262,10 +262,20 @@ func jpMore(fragment bool) func(c *Case, ask *Asker) []string {
 			}
 			return p, true
 		}
-		p, ok := fromTokens(tokens)
-		if !ok {
-			return out
+		// The pointer of the case's tokens is asked through the Asker, once a case; the parent's
+		// and the empty pointer's are the adapter's own calls.
+		args := make([]any, len(tokens))
+		for i, t := range tokens {
+			args[i] = t
 		}
+		got, err := ask.Call(jsonpointer.FromTokens, args...)
+		if err != nil {
+			return []string{"FromTokens " + err.Error()}
+		}
+		if err, _ := got[1].(error); err != nil {
+			return []string{fmt.Sprintf("FromTokens of %q refused: %v", tokens, err)}
+		}
+		p, _ := got[0].(jsontext.Pointer)
 		if got := slices.Collect(p.Tokens()); !slices.Equal(got, tokens) {
 			out = append(out, fmt.Sprintf("the pointer of the tokens answers %q", got))
 		}
@@ -304,9 +314,9 @@ func jpMoreAsked(c *Case) []string {
 		return nil
 	}
 	if len(tokens) == 0 {
-		return nil
+		return []string{"FromTokens"}
 	}
-	return []string{"Child"}
+	return []string{"FromTokens", "Child"}
 }
 
 // ── the formats ─────────────────────────────────────────────────────────────────────────────
@@ -472,10 +482,6 @@ func portAdapter() *Adapter {
 			"array-index": jpIndexFormat()},
 		Counts: jpCounts,
 		SetAside: map[string]string{
-			// The Asker calls no variadic function: invoke holds each argument to the slice's type
-			// and Call then spreads it, so FromTokens is called by the adapter itself.
-			"FromTokens": "the maker of a pointer of tokens, which the adapter's Value and More call " +
-				"of each case's tokens; TestEqualityAndWhatIsKept",
 			// The README's The formats: the value's own text, held to no length, which a reader
 			// asks of no value case; as a write of a fragment format it would write what the
 			// default max_length refuses.
@@ -491,8 +497,9 @@ func portAdapter() *Adapter {
 		},
 		Declared: map[string]string{
 			capLone: "a Go string is of bytes, and holds no lone surrogate; the port reads octets, and a " +
-				"token that is no UTF-8 is its own refusal (TestTokensThatAreNoUTF8). It skips the 30 cases " +
-				"of LONE_SURROGATE by this, as the README's The writer's reasons says",
+				"token that is no UTF-8 is its own refusal (TestTokensThatAreNoUTF8)",
+			"LONE_SURROGATE": "a token of a Go string holds no lone surrogate, so the port has no value " +
+				"to refuse for it, as the README's The writer's reasons says",
 		},
 	}
 }
@@ -501,7 +508,7 @@ func portAdapter() *Adapter {
 // questions over them.
 var jpCounts = Counts{
 	Run:     3895,
-	Skipped: map[string]int{capLone: 136},
+	Skipped: map[string]int{capLone: 136, "LONE_SURROGATE": 30},
 	Asked: map[string]int{
 		"Append(into a full slice)":                          6265,
 		"Append(into room)":                                  6265,
@@ -518,6 +525,7 @@ var jpCounts = Counts{
 		"by StandardFragment":                                104694,
 		"by the package":                                     598,
 		"Child":                                              1077,
+		"FromTokens":                                         1120,
 		"IsAfterLast(a string)":                              299,
 		"IsArrayIndex(a string)":                             299,
 		"NewFormat":                                          14,

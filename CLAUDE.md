@@ -140,9 +140,10 @@ Each is easy to break silently; the test that holds it is named.
 
 - **Every case of the hub's suite runs and passes**, but the 136 of a lone surrogate
   (`TestTheSuitePasses`). The port declares that it lacks `lone_surrogates`: its text and its
-  token are bytes, and a lone surrogate has none. The 30 cases of the writer's reason
-  `LONE_SURROGATE` hold one too, so they are among the 136, and the port has no such token to
-  refuse: a token that is no UTF-8 is its own refusal, for `TokenReasonEncoding`
+  token are bytes, and a lone surrogate has none. It declares `LONE_SURROGATE` too, as the hub's
+  `docs/differences.md` has it of Go: the 30 cases of that writer's reason hold one, so they are
+  among the 136, and the port has no such token to refuse: a token that is no UTF-8 is its own
+  refusal, for `TokenReasonEncoding`
   (`TestTokensThatAreNoUTF8`). It has `octets`, since a string holds any octets, and runs those, and
   the 4 that state an option below 0. The suite is asked by the reader of case format version 3 in
   `hubsuite/`, of package `hubsuite_test`, of tests alone. Its `adapter_test.go` is the one file of
@@ -156,7 +157,7 @@ Each is easy to break silently; the test that holds it is named.
   caller refusals; of `AppendString`; and an accepted value of `Append` and `AppendTokens`, into a
   destination with room and into a full one. `IsArrayIndex`, `IsAfterLast` and `ArrayIndex` are
   asked of each token of `array-index`, and `Child` of each pointer accepted. `FromTokens` makes
-  each value, and is set aside of the Asker, which calls no variadic function; `Fragment` is the
+  each value, and is asked through the Asker of each pointer accepted; `Fragment` is the
   value's own text, held to no length, and is set aside for `TestTheFragmentWritten`. The figures
   are those a count of the case files makes (`TestTheFiguresAreCountedFromTheCases`), and a run is
   held to them exactly (`TestTheFiguresOfTheAdapterAreHeld`). The suite is at its pin, and a
