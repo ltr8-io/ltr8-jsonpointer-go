@@ -45,7 +45,8 @@ type Options struct {
 	// to 65,536 and 8,192 where it is not set.
 	MaxLength *int64
 	// ReadRefusal makes the error that a refused read returns. Where it is nil a read returns the
-	// library's own, a [*SyntaxError] or a [*ConstraintError].
+	// library's own, a [*SyntaxError] or a [*ConstraintError]. A nil pointer of a caller's type
+	// held in it is no nil interface, and its methods are called.
 	ReadRefusal ReadRefusal
 	// WriteRefusal makes the error that a refused write returns. Where it is nil a write returns
 	// the library's own, a [*SyntaxError], a [*ConstraintError] or a [*TokenError].
@@ -552,13 +553,14 @@ func (f *Format) spelledLength(text string) (Constraint, int64) {
 }
 
 // judgeWrite says why the write of a pointer's text is refused, or nothing: its length as it is
-// written, then its form. The index is into the text written.
-func (f *Format) judgeWrite(text string) judged {
+// written, then its form. The index is into the text written. A caller that wants no index makes
+// no error for one, as judge's does.
+func (f *Format) judgeWrite(text string, wantIndex bool) judged {
 	if c, _ := f.spelledLength(text); c != "" {
 		return judged{constraint: c}
 	}
-	reason, index := scanPointer(text, true)
-	if reason != "" && f.fragment {
+	reason, index := scanPointer(text, wantIndex)
+	if reason != "" && f.fragment && wantIndex {
 		// The octets before the fault that the fragment encodes each take two bytes more.
 		index += 2 * int(encodedOctets(text[:index]))
 	}
@@ -597,7 +599,7 @@ func (f *Format) refuseWrite(text string, j judged) error {
 func (f *Format) Append(dst []byte, p jsontext.Pointer) ([]byte, error) {
 	f.check()
 	text := string(p)
-	if j := f.judgeWrite(text); !j.ok() {
+	if j := f.judgeWrite(text, true); !j.ok() {
 		return dst, f.refuseWrite(text, j)
 	}
 	if f.fragment {
@@ -610,7 +612,7 @@ func (f *Format) Append(dst []byte, p jsontext.Pointer) ([]byte, error) {
 // refusal.
 func (f *Format) Writable(p jsontext.Pointer) bool {
 	f.check()
-	return f.judgeWrite(string(p)).ok()
+	return f.judgeWrite(string(p), false).ok()
 }
 
 // tokensLength is the length in code points of the text that the tokens are written as in the

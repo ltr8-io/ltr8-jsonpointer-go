@@ -355,7 +355,8 @@ method is called only where a read or a write refuses: never by a `TryParse`, a 
 a write that succeeds. Each answers an error and never a value; a nil error panics. The library's
 own errors are what a format of a nil refusal returns, and a caller that answers some kinds itself
 makes the library's for the rest, `&jsonpointer.SyntaxError{Reason: reason, Index: index}`, since
-their fields are exported.
+their fields are exported. A typed nil, a nil pointer of the caller's type held in the interface,
+is no nil interface: it is the caller's refusal, and its methods are called.
 
 ```go
 format, err := jsonpointer.NewFormat(jsonpointer.Options{MaxLength: new(int64(8)),
@@ -429,7 +430,7 @@ The largest texts that the options admit:
 | `ParseValueBytes` | any | | one string of the range's octets, of which every token is a slice, and a string for each token that holds an escape |
 | a refusal through a caller's refusal that answers a held error | any | | none, but the string of a read of octets, of the array to the range's end |
 | `Append`, `AppendTokens` and `AppendString`, into a buffer that holds what they write | 8,192 octets, and its fragment | | none |
-| a refused write | any | | the error alone; no text is made but for a caller's refusal |
+| a refused write | any | | the error alone, and for `ENCODING` ltr8-unicode-units' refusal for the index too, as a read's; no text is made but for a caller's refusal |
 
 A read costs about 0.03 ns an octet for a pointer of ASCII and 1.9 ns for a fragment, whatever the
 size, and the dearest read, of a fragment that mixes plain octets with encoded ones and escapes, 3.5
@@ -455,6 +456,7 @@ go mod tidy -diff
 go vet ./...
 go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
+go test -race -run 'TestOneFormatInManyGoroutines' .  # one format shared by goroutines
 GOARCH=386 go test ./...         # where an int has 32 bits; it runs on x86 alone
 ```
 
@@ -473,6 +475,14 @@ The hub's [CONTRIBUTING.md](https://github.com/ltr8-io/ltr8-jsonpointer/blob/mai
 gives the policy in full.
 
 ## Origin
+
+This port is written from the hub's documents, its
+[`docs/surface.md`](https://github.com/ltr8-io/ltr8-jsonpointer/blob/main/docs/surface.md) and
+[`docs/differences.md`](https://github.com/ltr8-io/ltr8-jsonpointer/blob/main/docs/differences.md),
+from its [conformance suite](https://github.com/ltr8-io/ltr8-jsonpointer/tree/main/conformance/cases)
+and the contract in that directory's README, and from
+[RFC 6901](https://www.rfc-editor.org/rfc/rfc6901) and RFC 3986 section 3.5. No other port is its
+reference.
 
 ltr8-jsonpointer is written for [TSON](https://tson.io) (Typed Schema Object Notation), whose
 implementations read the text of a pointer. It knows nothing of TSON and is useful without it.

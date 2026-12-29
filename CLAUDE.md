@@ -55,6 +55,7 @@ go mod tidy -diff
 go vet ./...
 go test ./...
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
+go test -race -run 'TestOneFormatInManyGoroutines' .  # one format shared by goroutines
 GOARCH=386 go test ./...           # where an int has 32 bits; it runs on x86 alone
 ```
 
@@ -171,7 +172,7 @@ Each is easy to break silently; the test that holds it is named.
 - **The length counts code points as the text is written, and is judged first**, by
   ltr8-unicode-units, which reads nothing of a text that its size settles: more than four times the
   maximum in bytes, or fewer than a minimum. The test maps memory that faults for every byte of
-  such a text, so a scan by `Valid` or `TryParse` is a failed test and no crash
+  such a text, so a scan by `Valid`, `TryParse` or a check of a write is a failed test and no crash
   (`TestNoTextThatTheOptionsRefuseIsRead`, `TestTheGuardedTextFaultsWhereItIsRead`,
   `TestTheLengthIsOfCodePointsAsWritten`). It is built for darwin and linux, and holds `unsafe`,
   which no other file may.
@@ -180,10 +181,24 @@ Each is easy to break silently; the test that holds it is named.
   `MinLength` alone raises no maximum, and a 0 is a number that a caller sets (`TestAZeroIsSet`).
 - **Options that admit nothing make no format**, each message compared whole, each rule broken
   alone, for a pointer and for a fragment (`TestOptions`). The `*Format` beside the error is nil,
-  and the zero `Format` panics in every method, with a message that is compared (`TestOptions`,
-  `TestZeroValues`). A format keeps none of the caller's pointers (`TestNothingOfTheCallerIsKept`),
-  and one made again from its accessors reads and writes as it does
-  (`TestTheAccessorsMakeTheFormatAgain`).
+  and the zero `Format` panics in every method, with a message that is compared, and a nil
+  `*Format` with Go's runtime error (`TestOptions`, `TestZeroValues`,
+  `TestEveryMethodOfTheZeroFormatPanics`). A format keeps none of the caller's pointers
+  (`TestNothingOfTheCallerIsKept`), and one made again from its accessors reads and writes as it
+  does (`TestTheAccessorsMakeTheFormatAgain`). A format is immutable: goroutines that share one get
+  the answers it gives alone, under `go test -race` (`TestOneFormatInManyGoroutines`), and two of
+  the same options are two formats (`TestTwoFormatsOfTheSameOptions`).
+- **What a caller hands a write is not trusted**: a `jsontext.Pointer` of any octets, the zero one
+  and each kind of ill-formed UTF-8 among them, a token or a text that is no UTF-8, and no tokens,
+  are written by the write rule or refused as the read of their text refuses, and nothing is
+  written in a token's place (`TestWhatACallerHandsAWriteIsNotTrusted`). A typed nil refusal is the
+  caller's (`TestATypedNilRefusalIsTheCallers`). A read of octets keeps nothing of the array, and a
+  write changes nothing of `dst` below its length or of the tokens
+  (`TestNothingOfTheCallersIsKeptOrChanged`).
+- **A check does no refusal's work**: `Valid` and the `Writable` checks answer exactly where the
+  read or the write succeeds, over generated texts, values and tokens, and allocate nothing
+  (`TestAChecksAnswerIsTheReadsAndTheWrites`). An index and a count are exact past a character
+  beyond U+FFFF and an ill-formed part (`TestAnIndexAndACountAreExact`).
 - **A caller's refusal is handed what the README says, and its error is returned unwrapped**: a
   read's the very string it was given, the same memory, and the range, an index from the text's
   start, and a length's count and bound; a write's the text it would write, no text for a length,

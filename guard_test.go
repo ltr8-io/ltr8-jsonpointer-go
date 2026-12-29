@@ -3,6 +3,7 @@
 package jsonpointer_test
 
 import (
+	"encoding/json/jsontext"
 	"runtime/debug"
 	"strings"
 	"syscall"
@@ -113,6 +114,23 @@ func TestNoTextThatTheOptionsRefuseIsRead(t *testing.T) {
 					}
 				}()
 			}
+			// The checks of a write stop there too. A fragment's write below a least is the one
+			// that reads its text, since its encodings lengthen it: each octet that a fragment
+			// encodes is three characters.
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Errorf("a check of a write: the text was read: %v", r)
+					}
+				}()
+				if parser.WritableString(text) {
+					t.Error("WritableString")
+				}
+				if !(tc.fragment && tc.constraint == jsonpointer.ConstraintMinLength) &&
+					parser.Writable(jsontext.Pointer(text)) {
+					t.Error("Writable")
+				}
+			}()
 		})
 	}
 }
