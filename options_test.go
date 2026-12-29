@@ -59,7 +59,7 @@ func TestOptions(t *testing.T) {
 			case tc.want != "" && (err == nil || err.Error() != tc.want):
 				t.Errorf("got %v, want %q", err, tc.want)
 			}
-			if tc.want != "" && !isZeroParser(parser) {
+			if tc.want != "" && parser != nil {
 				t.Error("the Parser beside the error is not the zero one")
 			}
 			if tc.want != "" {
@@ -311,4 +311,12 @@ func TestZeroValues(t *testing.T) {
 	if err != nil || !parser.Valid("/"+strings.Repeat("a", 1023)) || parser.Valid("/"+strings.Repeat("a", 1024)) {
 		t.Errorf("the zero options: %v", err)
 	}
+}
+
+// newParser is the format of a form by its name in the hub's suite, made with the options.
+func newParser(format string, options jsonpointer.Options) (*jsonpointer.Format, error) {
+	if format == "fragment" {
+		return fragmentFormat(options)
+	}
+	return pointerFormat(options)
 }

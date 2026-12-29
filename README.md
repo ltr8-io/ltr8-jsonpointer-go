@@ -450,11 +450,11 @@ counts the length in code points.
 ## Building
 
 ```sh
-./scripts/fetch-references.sh    # the conformance suite the tests read, from the hub
+./scripts/fetch-references.sh    # the conformance suite and its tools, from the hub
 test -z "$(gofmt -l .)"
 go mod tidy -diff
 go vet ./...
-go test ./...
+go test ./...                    # hubsuite/ asks the suite; its plants need Python 3.13 or later
 go test -run '^$' -fuzz FuzzRead -fuzztime 30s -fuzzminimizetime 10x .
 go test -race -run 'TestOneFormatInManyGoroutines' .  # one format shared by goroutines
 GOARCH=386 go test ./...         # where an int has 32 bits; it runs on x86 alone

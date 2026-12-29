@@ -584,7 +584,7 @@ func TestRandomOptionsAgainstASecondReading(t *testing.T) {
 			t.Fatalf("fragment %v, %s: %v", fragment, describe(min, max), err)
 		}
 		if err != nil {
-			if !isZeroParser(parser) {
+			if parser != nil {
 				t.Fatalf("fragment %v, %s: a parser beside an error", fragment, describe(min, max))
 			}
 			continue
