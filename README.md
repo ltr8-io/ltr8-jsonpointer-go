@@ -16,7 +16,7 @@ ltr8 libraries is published at https://ltr8.io, and this port's page is
 https://ltr8.io/jsonpointer/go.
 
 ```
-go get ltr8.io/jsonpointer@v1.0.0
+go get ltr8.io/jsonpointer@v1.1.0
 ```
 
 ## Use
